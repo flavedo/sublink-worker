@@ -198,6 +198,7 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 
 	// dns.nameserver-policy 用 rule-set: 引用这些规则集，即使没勾选对应分流规则也必须存在
 	DNS_POLICY_RULE_SETS.forEach(rule => siteRuleSets.add(rule));
+	siteRuleSets.add('apple');
 
 	const site_rule_providers = {};
 	const ip_rule_providers = {};
