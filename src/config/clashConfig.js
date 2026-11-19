@@ -63,6 +63,10 @@ export const CLASH_CONFIG = {
 		],
 		// 4. 策略分流：特定域名直接指定解析器，减少逻辑判断
 		'nameserver-policy': {
+			// App Store 搜索和商店域名使用阿里 DoH 获取中国大陆 CDN。
+			'+.apps.apple.com': [
+				'https://223.5.5.5/dns-query'
+			],
 			'+.m-team.cc': [
 				'https://dns.cloudflare.com/dns-query',
 				'https://dns.google/dns-query',
