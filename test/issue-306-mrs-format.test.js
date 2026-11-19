@@ -154,7 +154,11 @@ proxies:
       // 所有provider都应该使用yaml格式
       Object.entries(providers).forEach(([name, provider]) => {
         expect(provider.format).toBe('yaml');
-        expect(provider.url).toContain('.yaml');
+        if (provider.type === 'inline') {
+          expect(provider.payload.length).toBeGreaterThan(0);
+        } else {
+          expect(provider.url).toContain('.yaml');
+        }
       });
     });
   });

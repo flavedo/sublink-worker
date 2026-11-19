@@ -4,6 +4,7 @@
  */
 
 import { UNIFIED_RULES, PREDEFINED_RULE_SETS, SITE_RULE_SETS, IP_RULE_SETS, CLASH_SITE_RULE_SETS, CLASH_IP_RULE_SETS, DNS_POLICY_RULE_SETS, RULE_PRIORITIES } from './rules.js';
+import { CLASH_CONFIG } from './clashConfig.js';
 import { SITE_RULE_SET_BASE_URL, IP_RULE_SET_BASE_URL, CLASH_SITE_RULE_SET_BASE_URL, CLASH_IP_RULE_SET_BASE_URL } from './ruleUrls.js';
 
 function toStringArray(value) {
@@ -198,7 +199,11 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 
 	// dns.nameserver-policy 用 rule-set: 引用这些规则集，即使没勾选对应分流规则也必须存在
 	DNS_POLICY_RULE_SETS.forEach(rule => siteRuleSets.add(rule));
-	siteRuleSets.add('apple');
+	Object.keys(CLASH_CONFIG.dns['nameserver-policy']).forEach(policy => {
+		if (policy.startsWith('rule-set:') && policy !== 'rule-set:mteam') {
+			policy.slice('rule-set:'.length).split(',').forEach(rule => siteRuleSets.add(rule));
+		}
+	});
 
 	const site_rule_providers = {};
 	const ip_rule_providers = {};
@@ -208,7 +213,9 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 			type: 'http',
 			format: format,
 			behavior: 'domain',
-			url: `${CLASH_SITE_RULE_SET_BASE_URL}${rule}${ext}`,
+			url: rule === 'category-game-platforms-download'
+				? `https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/${rule}${ext}`
+				: `${CLASH_SITE_RULE_SET_BASE_URL}${rule}${ext}`,
 			path: `./ruleset/${rule}${ext}`,
 			interval: 86400
 		};
@@ -224,6 +231,14 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 			interval: 86400
 		};
 	});
+
+	const mteam = UNIFIED_RULES.find(rule => rule.name === 'MTeam');
+	site_rule_providers.mteam = {
+		type: 'inline',
+		behavior: 'domain',
+		format: 'yaml',
+		payload: mteam.domain_suffix.map(domain => `+.${domain}`)
+	};
 
 	// Add custom rules
 	if (customRules) {

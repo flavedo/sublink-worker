@@ -63,24 +63,11 @@ export const CLASH_CONFIG = {
 		],
 		// 4. 策略分流：特定域名直接指定解析器，减少逻辑判断
 		'nameserver-policy': {
-			'+.m-team.cc': [
-				'https://dns.cloudflare.com/dns-query',
-				'https://dns.google/dns-query',
-			],
-			'+.m-team.io': [
-				'https://dns.cloudflare.com/dns-query',
-				'https://dns.google/dns-query',
-			],
-			// GitHub 走 Cloudflare/Google DoH：国内 DNS 会拿到被污染的 IP
-			'github.com': [
+			'rule-set:mteam': [
 				'https://dns.cloudflare.com/dns-query',
 				'https://dns.google/dns-query'
 			],
-			'raw.githubusercontent.com': [
-				'https://dns.cloudflare.com/dns-query',
-				'https://dns.google/dns-query'
-			],
-			'+.githubusercontent.com': [
+			'rule-set:github': [
 				'https://dns.cloudflare.com/dns-query',
 				'https://dns.google/dns-query'
 			],
@@ -91,6 +78,7 @@ export const CLASH_CONFIG = {
 			// 用 rule-set: 代替 geosite: —— geosite 需要 GeoSite.dat(10.5MB)+GeoIP.dat(19MB)，
 			// 38MB flash 的路由器放不下，且文件缺失时 mihomo 会自动下载写满分区
 			'rule-set:apple': [
+				'https://120.53.53.53/dns-query',
 				'https://223.5.5.5/dns-query'
 			],
 			'rule-set:cn': [
@@ -98,6 +86,23 @@ export const CLASH_CONFIG = {
 				'https://223.5.5.5/dns-query'
 			],
 			'rule-set:private': [
+				'https://120.53.53.53/dns-query',
+				'https://223.5.5.5/dns-query'
+			],
+			// 国内接入和下载集合先于通用海外域名集合匹配。
+			'rule-set:google-cn': [
+				'https://120.53.53.53/dns-query',
+				'https://223.5.5.5/dns-query'
+			],
+			'rule-set:microsoft@cn': [
+				'https://120.53.53.53/dns-query',
+				'https://223.5.5.5/dns-query'
+			],
+			'rule-set:category-games@cn': [
+				'https://120.53.53.53/dns-query',
+				'https://223.5.5.5/dns-query'
+			],
+			'rule-set:category-game-platforms-download': [
 				'https://120.53.53.53/dns-query',
 				'https://223.5.5.5/dns-query'
 			],
