@@ -368,7 +368,8 @@ export const UNIFIED_RULES = [
 		name: 'AI Services',
 		outbound: 'AI Services',
 		site_rules: ['category-ai-!cn'],
-		ip_rules: []
+		ip_rules: [],
+		domain_suffix: ['workbuddy.ai']
 	},
 	{
 		name: 'Apple',
