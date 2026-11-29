@@ -3,6 +3,7 @@
 import { PREDEFINED_RULE_SETS, UNIFIED_RULES } from '../config/index.js';
 import { TextareaWithActions } from './TextareaWithActions.jsx';
 import { formLogicFn } from './formLogic.js';
+import { createLocalSubscriptionStore } from './localSubscriptions.js';
 
 const LINK_FIELDS = [
   { key: 'xray', labelKey: 'xrayLink' },
@@ -25,14 +26,18 @@ export const Form = (props) => {
     confirmClearConfig: t('confirmClearConfig'),
     confirmClearAll: t('confirmClearAll'),
     errorGeneratingLinks: t('errorGeneratingLinks'),
-    shortenLinks: t('shortenLinks'),
-    shortening: t('shortening'),
-    alreadyShortened: t('alreadyShortened'),
-    shortenFailed: t('shortenFailed'),
-    customShortCode: t('customShortCode'),
-    optional: t('optional'),
-    customShortCodePlaceholder: t('customShortCodePlaceholder'),
-    showFullLinks: t('showFullLinks')
+    confirmRemoveLocalSubscription: t('confirmRemoveLocalSubscription'),
+    confirmOverwriteLocalSubscription: t('confirmOverwriteLocalSubscription'),
+    invalidLocalSubscriptionKey: t('invalidLocalSubscriptionKey'),
+    staleLocalSubscriptionInput: t('staleLocalSubscriptionInput'),
+    localSubscriptionSaved: t('localSubscriptionSaved'),
+    localSubscriptionListFailed: t('localSubscriptionListFailed'),
+    loadLocalSubscriptionFailed: t('loadLocalSubscriptionFailed'),
+    removeLocalSubscriptionFailed: t('removeLocalSubscriptionFailed'),
+    saveLocalSubscriptionFailed: t('saveLocalSubscriptionFailed'),
+    localSubscriptionShortLinkPending: t('localSubscriptionShortLinkPending'),
+    localSubscriptionShortLinkFailed: t('localSubscriptionShortLinkFailed'),
+    localSubscriptionStatusFailed: t('localSubscriptionStatusFailed')
   };
 
   const scriptContent = `
@@ -40,11 +45,37 @@ export const Form = (props) => {
     window.PREDEFINED_RULE_SETS = ${JSON.stringify(PREDEFINED_RULE_SETS)};
     window.APP_LANG = ${JSON.stringify(lang || 'zh-CN')};
     if (typeof __name === 'undefined') { var __name = function(fn) { return fn; }; }
-    (${formLogicFn.toString()})();
+    const localSubscriptions = (${createLocalSubscriptionStore.toString()})();
+    (${formLogicFn.toString()})(localSubscriptions);
   `;
 
   return (
-    <div x-data="formData()" x-init="init()" class="max-w-4xl mx-auto">
+    <div x-data="formData()" {...{'x-on:storage.window': 'refreshLocalSubscriptions()'}} class="max-w-4xl mx-auto">
+      <section x-cloak aria-labelledby="local-subscriptions-title" class="mb-8 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <h2 id="local-subscriptions-title" class="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 flex items-center justify-center">
+            <i class="fas fa-bookmark text-sm" aria-hidden="true"></i>
+          </span>
+          {t('localSubscriptions')}
+        </h2>
+        <p x-show="!savedSubscriptionKeys.length && !localSubscriptionListError" class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+          {t('localSubscriptionsEmpty')}
+        </p>
+        <p x-show="localSubscriptionListError" x-text="localSubscriptionListError" role="status" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
+        <ul x-show="savedSubscriptionKeys.length" class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
+          <template x-for="key in savedSubscriptionKeys" x-bind:key="key">
+            <li class="flex flex-wrap items-center gap-2 py-2">
+              <span class="min-w-0 flex-1 break-all font-mono text-sm text-gray-800 dark:text-gray-200" x-text="key"></span>
+              <button type="button" x-on:click="loadLocalSubscription(key)" x-bind:disabled="savingSubscription" class="rounded-lg px-3 py-1.5 text-sm font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/30 disabled:opacity-50">
+                {t('loadLocalSubscription')}
+              </button>
+              <button type="button" x-on:click="removeLocalSubscription(key)" x-bind:disabled="savingSubscription" class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30 dark:hover:text-red-400 disabled:opacity-50">
+                {t('removeLocalSubscription')}
+              </button>
+            </li>
+          </template>
+        </ul>
+      </section>
       <form {...{'x-on:submit.prevent': 'submitForm'}} class="space-y-8">
 
       {/* Input Section */}
@@ -671,7 +702,7 @@ export const Form = (props) => {
           <button 
             type="submit" 
             class="flex-1 py-3.5 px-6 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white rounded-xl font-bold shadow-lg shadow-primary-500/30 hover:shadow-primary-500/40 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2"
-            x-bind:disabled="loading"
+            x-bind:disabled="loading || savingSubscription"
           >
             <i class="fas fa-sync-alt" x-bind:class="loading ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
             <span x-text="loading ? processingText : convertText">{t('convert')}</span>
@@ -680,6 +711,7 @@ export const Form = (props) => {
   <button
     type="button" 
             x-on:click="clearAll()"
+            x-bind:disabled="savingSubscription"
 class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200 flex items-center justify-center gap-2 shadow-sm"
   >
   <i class="fas fa-trash-alt"></i>
@@ -689,8 +721,8 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
       </form>
 
   {/* Results Section */ }
-  <div x-cloak x-show="generatedLinks" x-data="{ copied: null }" {...{'x-transition:enter': 'transition ease-out duration-500', 'x-transition:enter-start': 'opacity-0 transform translate-y-8', 'x-transition:enter-end': 'opacity-100 transform translate-y-0'}} class="mt-12">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-8 transition-all duration-300 hover:shadow-md">
+  <div x-cloak x-show="generatedLinks" x-ref="subscriptionResults" {...{'x-transition:enter': 'transition ease-out duration-500', 'x-transition:enter-start': 'opacity-0 transform translate-y-8', 'x-transition:enter-end': 'opacity-100 transform translate-y-0'}} class="mt-12">
+    <div x-data="{ copied: null }" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-8 transition-all duration-300 hover:shadow-md">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <h2 class="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <span class="w-8 h-8 rounded-lg bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center">
@@ -710,19 +742,19 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
               <input
                 type="text"
                 readonly
-                x-bind:value={`shortenedLinks ? shortenedLinks?.${field.key} : generatedLinks?.${field.key}`}
-                class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 focus:ring-2 focus:border-transparent transition-all duration-200 font-mono text-sm"
-                x-bind:class="shortenedLinks ? 'text-primary-600 dark:text-primary-400 font-semibold focus:ring-primary-500' : 'text-gray-600 dark:text-gray-400 focus:ring-green-500'"
+                x-bind:value={`displayedLinks?.${field.key} || ''`}
+                class="min-w-0 w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 focus:ring-2 focus:border-transparent transition-all duration-200 font-mono text-sm"
+                x-bind:class="showShortLinks ? 'text-primary-600 dark:text-primary-400 font-semibold focus:ring-primary-500' : 'text-gray-600 dark:text-gray-400 focus:ring-green-500'"
               />
               <button
                 type="button"
-                x-on:click={`navigator.clipboard.writeText((shortenedLinks || generatedLinks)?.${field.key}); copied = '${field.key}'; setTimeout(() => copied = null, 2000)`}
+                x-on:click={`navigator.clipboard.writeText(displayedLinks?.${field.key}); copied = '${field.key}'; setTimeout(() => copied = null, 2000)`}
                 class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2"
                 x-bind:class={`{
-                  'hover:bg-green-100 dark:hover:bg-green-900/30 hover:text-green-600 dark:hover:text-green-400': !shortenedLinks,
-                  'hover:bg-primary-100 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400': shortenedLinks,
-                  'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400': !shortenedLinks && copied === '${field.key}',
-                  'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400': shortenedLinks && copied === '${field.key}'
+                  'hover:bg-green-100 dark:hover:bg-green-900/30 hover:text-green-600 dark:hover:text-green-400': !showShortLinks,
+                  'hover:bg-primary-100 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400': showShortLinks,
+                  'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400': !showShortLinks && copied === '${field.key}',
+                  'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400': showShortLinks && copied === '${field.key}'
                 }`}
               >
                 <i class="fas" x-bind:class={`copied === '${field.key}' ? 'fa-check' : 'fa-copy'`}></i>
@@ -732,40 +764,48 @@ class="px-6 py-3.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 bo
         ))}
       </div>
 
-      {/* Shortening Controls */}
-      <div class="mt-6">
-        <div class="flex flex-col items-center gap-3">
-          <div class="w-full max-w-md">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 text-center">
-              {t('customShortCode')} <span class="text-gray-400">({t('optional')})</span>
-            </label>
-            <input
-              type="text"
-              x-model="customShortCode"
-              placeholder={t('customShortCodePlaceholder')}
-              class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 text-center"
-            />
-          </div>
-        </div>
-        <div class="flex justify-center mt-4">
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <label for="local-subscription-key" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          {t('localSubscriptionKey')}
+        </label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="local-subscription-key"
+            type="text"
+            x-model="customShortCode"
+            x-on:input="localSubscriptionStatus = ''"
+            {...{'x-on:keydown.enter.prevent': 'saveLocalSubscription()'}}
+            x-bind:disabled="savingSubscription"
+            placeholder={t('localSubscriptionKeyPlaceholder')}
+            autocapitalize="none"
+            spellcheck="false"
+            autocomplete="off"
+            class="min-w-0 flex-1 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent font-mono text-sm disabled:opacity-50"
+          />
           <button
             type="button"
-            x-on:click="shortenedLinks ? shortenedLinks = null : shortenLinks()"
-            x-bind:disabled="!shortenedLinks && shortening"
-            class="px-6 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center gap-2 shadow-lg"
-            x-bind:class="shortenedLinks
-              ? 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm'
-              : 'bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-700 hover:to-primary-600 text-white shadow-primary-500/30 hover:shadow-primary-500/40 disabled:opacity-50 disabled:cursor-not-allowed'"
+            x-on:click="saveLocalSubscription()"
+            x-bind:disabled="savingSubscription"
+            class="rounded-lg px-5 py-2.5 font-semibold text-white bg-primary-600 hover:bg-primary-700 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <i
-              class="fas"
-              x-bind:class="shortenedLinks ? 'fa-expand-alt' : (shortening ? 'fa-spinner fa-spin' : 'fa-compress-alt')"
-            ></i>
-            <span
-              x-text="shortenedLinks ? showFullLinksText : (shortening ? shorteningText : shortenLinksText)"
-            ></span>
+            <i class="fas" x-bind:class="savingSubscription ? 'fa-spinner fa-spin' : 'fa-save'" aria-hidden="true"></i>
+            <span x-show="!savingSubscription">{t('saveLocalSubscription')}</span>
+            <span x-show="savingSubscription">{t('savingLocalSubscription')}</span>
           </button>
         </div>
+        <div class="mt-3 flex flex-wrap items-start justify-between gap-2">
+          <p class="text-sm text-gray-500 dark:text-gray-400">{t('localSubscriptionSaveHint')}</p>
+          <button
+            type="button"
+            x-show="shortenedLinks"
+            x-on:click="showShortLinks = !showShortLinks"
+            class="text-sm font-medium text-primary-700 dark:text-primary-300 hover:underline"
+          >
+            <span x-show="showShortLinks">{t('showFullLinks')}</span>
+            <span x-show="!showShortLinks">{t('showShortLinks')}</span>
+          </button>
+        </div>
+        <p x-show="localSubscriptionStatus" x-text="localSubscriptionStatus" role="status" class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200"></p>
       </div>
     </div>
   </div>

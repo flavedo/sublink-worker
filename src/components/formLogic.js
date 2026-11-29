@@ -1,4 +1,14 @@
-export const formLogicFn = (t) => {
+export const formLogicFn = (localSubscriptions) => {
+    const linkFormats = { xray: 'x', singbox: 'b', clash: 'c', surge: 's' };
+    const buildLinks = (queryString, key) => Object.fromEntries(
+        Object.entries(linkFormats).map(([format, prefix]) => [
+            format,
+            key
+                ? `${window.location.origin}/${prefix}/${key}`
+                : `${window.location.origin}/${format}${queryString}`
+        ])
+    );
+
     window.formData = function () {
         // Inline parseSurgeConfigInput to make it available in toString()
         const parseSurgeValue = (rawValue = '') => {
@@ -101,7 +111,15 @@ export const formLogicFn = (t) => {
             loading: false,
             generatedLinks: null,
             shortenedLinks: null,
-            shortening: false,
+            showShortLinks: false,
+            get displayedLinks() {
+                return this.showShortLinks ? this.shortenedLinks : this.generatedLinks;
+            },
+            savingSubscription: false,
+            savedSubscriptionKeys: [],
+            localSubscriptionStatus: '',
+            localSubscriptionListError: '',
+            restoredSubscriptionInput: null,
             customShortCode: '',
             parsingUrl: false,
             parseDebounceTimer: null,
@@ -125,18 +143,12 @@ export const formLogicFn = (t) => {
             // These will be populated from window.APP_TRANSLATIONS
             processingText: '',
             convertText: '',
-            shortenLinksText: '',
-            shorteningText: '',
-            showFullLinksText: '',
 
             init() {
                 // Load translations
                 if (window.APP_TRANSLATIONS) {
                     this.processingText = window.APP_TRANSLATIONS.processing;
                     this.convertText = window.APP_TRANSLATIONS.convert;
-                    this.shortenLinksText = window.APP_TRANSLATIONS.shortenLinks;
-                    this.shorteningText = window.APP_TRANSLATIONS.shortening;
-                    this.showFullLinksText = window.APP_TRANSLATIONS.showFullLinks;
                     this.saveConfigText = window.APP_TRANSLATIONS.saveConfig;
                     this.savingConfigText = window.APP_TRANSLATIONS.savingConfig;
                     this.configContentRequiredText = window.APP_TRANSLATIONS.configContentRequired;
@@ -157,6 +169,7 @@ export const formLogicFn = (t) => {
                 this.configEditor = localStorage.getItem('configEditor') || '';
                 this.configType = localStorage.getItem('configType') || 'singbox';
                 this.customShortCode = localStorage.getItem('customShortCode') || '';
+                this.refreshLocalSubscriptions();
                 this.autoNodesOpen = localStorage.getItem('autoNodesOpen') === 'true';
                 this.manualNodesOpen = localStorage.getItem('manualNodesOpen') === 'true';
 
@@ -211,7 +224,10 @@ export const formLogicFn = (t) => {
                 // Watchers to save state
                 this.$watch('input', val => {
                     localStorage.setItem('inputTextarea', val);
-                    this.handleInputChange(val);
+                    if (this.restoredSubscriptionInput !== val) {
+                        this.restoredSubscriptionInput = null;
+                        this.handleInputChange(val);
+                    }
                     this.$nextTick(() => this.autoResizeTextarea());
                     this.loadNodes();
                 });
@@ -275,13 +291,13 @@ export const formLogicFn = (t) => {
             // Fetch the node list parsed from the input source (debounced)
             loadNodes() {
                 const val = (this.input || '').trim();
+                clearTimeout(this.nodesTimer);
                 if (!val) {
                     this.nodes = [];
                     this.checkedNodes = [];
                     this.checkedManualNodes = [];
                     return;
                 }
-                if (this.nodesTimer) clearTimeout(this.nodesTimer);
                 this.nodesTimer = setTimeout(async () => {
                     try {
                         const params = new URLSearchParams();
@@ -290,6 +306,7 @@ export const formLogicFn = (t) => {
                         const response = await fetch(`/nodes?${params.toString()}`);
                         if (!response.ok) return;
                         const data = await response.json();
+                        if (val !== this.input.trim()) return;
                         const nodes = Array.isArray(data.nodes) ? data.nodes : [];
                         this.nodes = nodes;
                         // Restore previously saved choices (by node name); fall back to all selected
@@ -582,10 +599,13 @@ export const formLogicFn = (t) => {
             },
 
             clearAll() {
+                if (this.savingSubscription) return;
                 if (confirm(window.APP_TRANSLATIONS.confirmClearAll)) {
                     this.input = '';
                     this.generatedLinks = null;
                     this.shortenedLinks = null;
+                    this.showShortLinks = false;
+                    this.localSubscriptionStatus = '';
                     this.customShortCode = '';
                     // Also clear from localStorage
                     localStorage.removeItem('customShortCode');
@@ -605,11 +625,13 @@ export const formLogicFn = (t) => {
             },
 
             async submitForm() {
+                if (this.savingSubscription) return;
                 this.loading = true;
-                this.shortenedLinks = null; // Reset shortened links when generating new links
+                this.shortenedLinks = null;
+                this.showShortLinks = false;
+                this.localSubscriptionStatus = '';
                 try {
                     // Construct URLs
-                    const origin = window.location.origin;
                     const params = new URLSearchParams();
                     params.append('config', this.input);
                     params.append('ua', this.customUA);
@@ -660,18 +682,11 @@ export const formLogicFn = (t) => {
                         localStorage.setItem('enableResidential', 'false');
                     }
 
-                    const queryString = params.toString();
-
-                    this.generatedLinks = {
-                        xray: origin + '/xray?' + queryString,
-                        singbox: origin + '/singbox?' + queryString,
-                        clash: origin + '/clash?' + queryString,
-                        surge: origin + '/surge?' + queryString
-                    };
+                    this.generatedLinks = buildLinks(`?${params.toString()}`);
 
                     // Scroll to results
                     setTimeout(() => {
-                        const resultsDiv = document.querySelector('.mt-12');
+                        const resultsDiv = this.$refs.subscriptionResults;
                         if (resultsDiv) {
                             resultsDiv.scrollIntoView({ behavior: 'smooth' });
                         }
@@ -685,71 +700,103 @@ export const formLogicFn = (t) => {
                 }
             },
 
-            async shortenLinks() {
-                // Check if links are already shortened
-                if (this.shortenedLinks) {
-                    alert(window.APP_TRANSLATIONS.alreadyShortened);
-                    return;
-                }
-
-                if (!this.generatedLinks) {
-                    return;
-                }
-
-                this.shortening = true;
+            refreshLocalSubscriptions() {
                 try {
-                    const origin = window.location.origin;
-                    const shortened = {};
+                    this.savedSubscriptionKeys = localSubscriptions.listKeys();
+                    this.localSubscriptionListError = '';
+                } catch {
+                    this.localSubscriptionListError = window.APP_TRANSLATIONS.localSubscriptionListFailed;
+                }
+            },
 
-                    // Use custom short code if provided, otherwise let backend generate it once
-                    let shortCode = this.customShortCode.trim();
-                    let isFirstRequest = true;
-
-                    // Shorten each link type
-                    for (const [type, url] of Object.entries(this.generatedLinks)) {
-                        try {
-                            let apiUrl = `${origin}/shorten-v2?url=${encodeURIComponent(url)}`;
-
-                            // For the first request, either use custom code or let backend generate
-                            // For subsequent requests, use the code from first request
-                            if (shortCode) {
-                                apiUrl += `&shortCode=${encodeURIComponent(shortCode)}`;
-                            }
-
-                            const response = await fetch(apiUrl);
-                            if (!response.ok) {
-                                throw new Error(`Failed to shorten ${type} link`);
-                            }
-                            const returnedCode = await response.text();
-
-                            // If this is the first request and no custom code was provided,
-                            // use the backend-generated code for all subsequent requests
-                            if (isFirstRequest && !shortCode) {
-                                shortCode = returnedCode;
-                            }
-                            isFirstRequest = false;
-
-                            // Map types to their corresponding path prefixes
-                            const prefixMap = {
-                                xray: 'x',
-                                singbox: 'b',
-                                clash: 'c',
-                                surge: 's'
-                            };
-
-                            shortened[type] = `${origin}/${prefixMap[type]}/${returnedCode}`;
-                        } catch (error) {
-                            console.error(`Error shortening ${type} link:`, error);
-                            throw error;
-                        }
+            loadLocalSubscription(key) {
+                if (this.savingSubscription) return;
+                try {
+                    const record = localSubscriptions.read(key);
+                    const input = new URLSearchParams(record?.queryString).get('config');
+                    if (input === null) {
+                        this.refreshLocalSubscriptions();
+                        this.localSubscriptionListError = window.APP_TRANSLATIONS.loadLocalSubscriptionFailed;
+                        return;
                     }
 
-                    this.shortenedLinks = shortened;
-                } catch (error) {
-                    console.error('Error shortening links:', error);
-                    alert(window.APP_TRANSLATIONS.shortenFailed);
+                    clearTimeout(this.parseDebounceTimer);
+                    this.restoredSubscriptionInput = input;
+                    this.input = input;
+                    this.customShortCode = key;
+                    this.generatedLinks = buildLinks(record.queryString);
+                    this.shortenedLinks = record.shortLinkReady ? buildLinks('', key) : null;
+                    this.showShortLinks = record.shortLinkReady;
+                    this.localSubscriptionStatus = record.shortLinkReady
+                        ? ''
+                        : window.APP_TRANSLATIONS.localSubscriptionShortLinkPending;
+                    this.localSubscriptionListError = '';
+                } catch {
+                    this.localSubscriptionListError = window.APP_TRANSLATIONS.loadLocalSubscriptionFailed;
+                }
+            },
+
+            removeLocalSubscription(key) {
+                if (this.savingSubscription || !confirm(window.APP_TRANSLATIONS.confirmRemoveLocalSubscription.replace('{key}', key))) return;
+                try {
+                    localSubscriptions.remove(key);
+                    this.refreshLocalSubscriptions();
+                    if (this.customShortCode.trim() === key) this.localSubscriptionStatus = '';
+                } catch {
+                    this.localSubscriptionListError = window.APP_TRANSLATIONS.removeLocalSubscriptionFailed;
+                }
+            },
+
+            async saveLocalSubscription() {
+                if (!this.generatedLinks || this.savingSubscription) return;
+                const messages = window.APP_TRANSLATIONS;
+                const longLink = this.generatedLinks.xray;
+                const queryString = new URL(longLink).search;
+                if (new URLSearchParams(queryString).get('config') !== this.input) {
+                    this.localSubscriptionStatus = messages.staleLocalSubscriptionInput;
+                    return;
+                }
+                let key = this.customShortCode.trim();
+                if (key && !localSubscriptions.isValidKey(key)) {
+                    this.localSubscriptionStatus = messages.invalidLocalSubscriptionKey;
+                    return;
+                }
+
+                this.savingSubscription = true;
+                this.localSubscriptionStatus = '';
+                let failureMessage = messages.saveLocalSubscriptionFailed;
+                try {
+                    key ||= localSubscriptions.createKey();
+                    const previous = localSubscriptions.read(key);
+                    const hasSameContent = previous?.queryString === queryString;
+                    if (previous && !hasSameContent &&
+                        !confirm(messages.confirmOverwriteLocalSubscription.replace('{key}', key))) return;
+
+                    this.customShortCode = key;
+                    if (!hasSameContent) {
+                        localSubscriptions.save(key, { queryString, shortLinkReady: false });
+                    }
+                    this.refreshLocalSubscriptions();
+
+                    this.shortenedLinks = null;
+                    this.showShortLinks = false;
+                    failureMessage = messages.localSubscriptionShortLinkFailed;
+                    const params = new URLSearchParams({ url: longLink, shortCode: key });
+                    const response = await fetch(`/shorten-v2?${params}`, { cache: 'no-store' });
+                    if (!response.ok || (await response.text()) !== key) {
+                        throw new Error('Short link creation failed');
+                    }
+                    this.shortenedLinks = buildLinks('', key);
+                    this.showShortLinks = true;
+                    failureMessage = messages.localSubscriptionStatusFailed;
+                    if (!localSubscriptions.markShortLinkReady(key, queryString)) {
+                        throw new Error('Local subscription changed during save');
+                    }
+                    this.localSubscriptionStatus = messages.localSubscriptionSaved;
+                } catch {
+                    this.localSubscriptionStatus = failureMessage;
                 } finally {
-                    this.shortening = false;
+                    this.savingSubscription = false;
                 }
             },
 
@@ -835,6 +882,7 @@ export const formLogicFn = (t) => {
                     }
 
                     // Now parse the full URL and populate form
+                    if (this.input.trim() !== text || this.restoredSubscriptionInput === this.input) return;
                     this.populateFormFromUrl(urlToParse);
 
                     // Show a success message
