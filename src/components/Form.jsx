@@ -53,7 +53,7 @@ const InputPanel = ({ t }) => (
     </div>
     <p class="error-text conversion-error" role="alert" x-text="conversionError" x-show="conversionError" x-cloak></p>
     <textarea id="input" name="input" x-ref="inputTextarea" x-model="input" class="source-input"
-      rows={14} wrap="off" spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
+      rows={14} wrap="soft" spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
       x-bind:readonly="savingSubscription" placeholder={t('urlPlaceholder')} required></textarea>
     <div class="input-meta">
       <p class="fine" id="input-hint">{t('sourceHint')}</p>
@@ -68,41 +68,39 @@ const InputPanel = ({ t }) => (
 );
 
 const ResultPanel = ({ t }) => (
-  <section class="result-panel" aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1">
+  <section class="result-panel" aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1"
+    x-show="shortLinks" x-cloak>
     <div class="section-heading">
       <h2 id="output-title">{t('conversionResults')}</h2>
-      <span class="status-pill" x-bind:class="{ ready: shortLinks }" role="status" x-text="shortLinks ? $el.dataset.ready : $el.dataset.empty"
-        data-ready={t('linksReady')} data-empty={t('emptyResults')}>{t('emptyResults')}</span>
+      <span class="status-pill ready" role="status">{t('linksReady')}</span>
     </div>
     <ul class="format-list">
       {LINK_FIELDS.map(([format, label, icon]) => (
-        <li class="format-card" key={format} x-bind:class="{ ready: shortLinks }">
+        <li class="format-card" key={format}>
           <div class="format-card-heading">
             <span class="format-name">
               <i class={`fa-solid ${icon}`} aria-hidden="true"></i>
               <strong>{label}</strong>
             </span>
             <button class="action quiet copy-action" type="button" x-on:click={`copyLink('${format}')`}
-              aria-label={`复制 ${label} 短链`} x-show="shortLinks" x-cloak x-bind:disabled="savingSubscription">
+              aria-label={`复制 ${label} 短链`} x-bind:disabled="savingSubscription">
               <i class="fa-regular" x-bind:class={`copiedFormat === '${format}' ? 'fa-circle-check' : 'fa-copy'`} aria-hidden="true"></i>
               <span x-text={`copiedFormat === '${format}' ? '${t('copied')}' : '${t('copyLink')}'`}>{t('copyLink')}</span>
             </button>
           </div>
-          <code class="format-path" x-bind:class="{ muted: !shortLinks }"
-            x-text={`shortLinkPath('${format}') || '${t('generatedAfterConversion')}'`}>{t('generatedAfterConversion')}</code>
+          <code class="format-path" x-text={`shortLinkPath('${format}')`}></code>
           <input id={`link-${format}`} class="link-field" type="text" readonly
             aria-label={`${label} 短链`} x-show={`revealedFormat === '${format}'`} x-cloak
             x-bind:value={`shortLinks?.${format} || ''`} />
         </li>
       ))}
     </ul>
-    <p class="fine inline-feedback" role="status" x-text="localSubscriptionStatus"></p>
     <span class="visually-hidden" role="status" x-text="copyFeedback"></span>
   </section>
 );
 
 const SavedSubscriptions = ({ t }) => (
-  <section aria-labelledby="saved-title" class="local-subscriptions">
+  <section aria-labelledby="saved-title" class="workspace-card local-subscriptions">
     <div class="section-heading">
       <div class="workspace-card-title">
         <h2 id="saved-title"><i class="fa-regular fa-bookmark" aria-hidden="true"></i>{t('localSubscriptions')}</h2>
@@ -115,6 +113,7 @@ const SavedSubscriptions = ({ t }) => (
       <span>{t('localSubscriptionsEmpty')}</span>
     </p>
     <p class="error-text inline-feedback" role="status" x-text="localSubscriptionListError"></p>
+    <p class="fine inline-feedback" role="status" x-text="localSubscriptionStatus"></p>
     <ul class="saved-list">
       <template x-for="key in savedSubscriptionKeys" x-bind:key="key">
         <li class="saved-item">
@@ -166,13 +165,11 @@ export const Form = ({ t }) => {
       <main class="shell">
         <div class="page-heading"><h1>{t('conversionTitle')}</h1></div>
         <InputPanel t={t} />
-        <div class="workspace-summary">
-          <ResultPanel t={t} />
-          <div class="workspace-secondary">
-            <SavedSubscriptions t={t} />
-            <SettingsButton t={t} />
-          </div>
+        <div class="workspace-controls">
+          <SavedSubscriptions t={t} />
+          <SettingsButton t={t} />
         </div>
+        <ResultPanel t={t} />
       </main>
       <Footer t={t} />
       <SettingsDialog t={t} />

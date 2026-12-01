@@ -216,15 +216,20 @@ const SETTINGS_PANELS = [
 ];
 
 export const SettingsButton = ({ t }) => (
-  <button class="settings-trigger" type="button" aria-haspopup="dialog" aria-controls="settings-dialog"
-    x-on:click="openSettings()" x-bind:disabled="savingSubscription">
-    <span class="settings-trigger-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
-    <span class="settings-trigger-copy">
-      <strong>{t('conversionSettings')}</strong>
-      <small>{t('settingsSummary')}</small>
-    </span>
-    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-  </button>
+  <section class="workspace-card settings-module" aria-labelledby="settings-module-title">
+    <div class="section-heading">
+      <h2 id="settings-module-title"><i class="fa-solid fa-sliders" aria-hidden="true"></i>{t('conversionSettings')}</h2>
+    </div>
+    <button class="settings-trigger" type="button" aria-haspopup="dialog" aria-controls="settings-dialog"
+      x-on:click="openSettings()" x-bind:disabled="savingSubscription">
+      <span class="settings-trigger-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
+      <span class="settings-trigger-copy">
+        <strong>{t('openSettings')}</strong>
+        <small>{t('settingsSummary')}</small>
+      </span>
+      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+    </button>
+  </section>
 );
 
 export const SettingsDialog = ({ t }) => (
