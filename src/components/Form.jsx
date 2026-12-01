@@ -18,14 +18,14 @@ const FORM_TRANSLATIONS = [
 ];
 
 const LINK_FIELDS = [
-  ['clash', 'Clash'],
-  ['singbox', 'Sing-box'],
-  ['surge', 'Surge'],
-  ['xray', 'Xray']
+  ['clash', 'Clash', 'fa-shield-halved'],
+  ['singbox', 'Sing-box', 'fa-cube'],
+  ['surge', 'Surge', 'fa-bolt'],
+  ['xray', 'Xray', 'fa-code']
 ];
 
 const InputPanel = ({ t }) => (
-  <form class="source" {...{'x-on:submit.prevent': 'submitForm()'}}>
+  <form class="source" x-bind:class="{ 'source-expanded': editorExpanded }" {...{'x-on:submit.prevent': 'submitForm()'}}>
     <div class="editor-toolbar">
       <h2><label for="input"><i class="fa-solid fa-align-left" aria-hidden="true"></i>{t('shareUrls')}</label></h2>
       <label class="short-code" for="custom-short-code">
@@ -42,11 +42,18 @@ const InputPanel = ({ t }) => (
           <span x-text="savingSubscription ? processingText : convertText">{t('convert')}</span>
           <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
+        <button class="action square editor-size" type="button" x-on:click="toggleEditorSize()" aria-controls="input"
+          aria-expanded="false" x-bind:aria-expanded="String(editorExpanded)"
+          aria-label={t('expandInput')} x-bind:aria-label="editorExpanded ? $el.dataset.collapse : $el.dataset.expand"
+          title={t('expandInput')} x-bind:title="editorExpanded ? $el.dataset.collapse : $el.dataset.expand"
+          data-expand={t('expandInput')} data-collapse={t('collapseInput')}>
+          <i class="fa-solid" x-bind:class="editorExpanded ? 'fa-compress' : 'fa-expand'" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
     <p class="error-text conversion-error" role="alert" x-text="conversionError" x-show="conversionError" x-cloak></p>
     <textarea id="input" name="input" x-ref="inputTextarea" x-model="input" class="source-input"
-      rows={30} wrap="off" spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
+      rows={14} wrap="off" spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
       x-bind:readonly="savingSubscription" placeholder={t('urlPlaceholder')} required></textarea>
     <div class="input-meta">
       <p class="fine" id="input-hint">{t('sourceHint')}</p>
@@ -61,24 +68,28 @@ const InputPanel = ({ t }) => (
 );
 
 const ResultPanel = ({ t }) => (
-  <section aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1">
+  <section class="workspace-card result-panel" aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1">
     <div class="section-heading">
       <h2 id="output-title">{t('conversionResults')}</h2>
-      <span class="fine" role="status" x-text="shortLinks ? $el.dataset.ready : $el.dataset.empty"
+      <span class="status-pill" x-bind:class="{ ready: shortLinks }" role="status" x-text="shortLinks ? $el.dataset.ready : $el.dataset.empty"
         data-ready={t('linksReady')} data-empty={t('emptyResults')}>{t('emptyResults')}</span>
     </div>
     <ul class="format-list">
-      {LINK_FIELDS.map(([format, label]) => (
-        <li key={format}>
-          <div class="format-name">
-            <strong>{label}</strong>
-            <code class="fine" x-text={`shortLinkPath('${format}')`}></code>
+      {LINK_FIELDS.map(([format, label, icon]) => (
+        <li class="format-card" key={format} x-bind:class="{ ready: shortLinks }">
+          <div class="format-card-heading">
+            <span class="format-name">
+              <i class={`fa-solid ${icon}`} aria-hidden="true"></i>
+              <strong>{label}</strong>
+            </span>
+            <button class="action quiet copy-action" type="button" x-on:click={`copyLink('${format}')`}
+              aria-label={`复制 ${label} 短链`} x-show="shortLinks" x-cloak x-bind:disabled="savingSubscription">
+              <i class="fa-regular" x-bind:class={`copiedFormat === '${format}' ? 'fa-circle-check' : 'fa-copy'`} aria-hidden="true"></i>
+              <span x-text={`copiedFormat === '${format}' ? '${t('copied')}' : '${t('copyLink')}'`}>{t('copyLink')}</span>
+            </button>
           </div>
-          <button class="action quiet copy-action" type="button" x-on:click={`copyLink('${format}')`}
-            aria-label={`复制 ${label} 短链`} x-show="shortLinks" x-cloak x-bind:disabled="savingSubscription">
-            <i class="fa-regular" x-bind:class={`copiedFormat === '${format}' ? 'fa-circle-check' : 'fa-copy'`} aria-hidden="true"></i>
-            <span x-text={`copiedFormat === '${format}' ? '${t('copied')}' : '${t('copyLink')}'`}>{t('copyLink')}</span>
-          </button>
+          <code class="format-path" x-bind:class="{ muted: !shortLinks }"
+            x-text={`shortLinkPath('${format}') || '${t('generatedAfterConversion')}'`}>{t('generatedAfterConversion')}</code>
           <input id={`link-${format}`} class="link-field" type="text" readonly
             aria-label={`${label} 短链`} x-show={`revealedFormat === '${format}'`} x-cloak
             x-bind:value={`shortLinks?.${format} || ''`} />
@@ -91,21 +102,30 @@ const ResultPanel = ({ t }) => (
 );
 
 const SavedSubscriptions = ({ t }) => (
-  <section aria-labelledby="saved-title" class="local-subscriptions">
+  <section aria-labelledby="saved-title" class="workspace-card local-subscriptions">
     <div class="section-heading">
-      <h2 id="saved-title"><i class="fa-regular fa-bookmark" aria-hidden="true"></i>{t('localSubscriptions')}</h2>
-      <span class="fine" x-text="savedSubscriptionKeys.length + ' 条'" x-cloak></span>
+      <div class="workspace-card-title">
+        <h2 id="saved-title"><i class="fa-regular fa-bookmark" aria-hidden="true"></i>{t('localSubscriptions')}</h2>
+        <p class="fine">{t('savedOnThisBrowser')}</p>
+      </div>
+      <span class="status-pill" x-text="savedSubscriptionKeys.length + ' 条'" x-cloak></span>
     </div>
-    <p class="fine inline-feedback" x-show="!savedSubscriptionKeys.length && !localSubscriptionListError" x-cloak>{t('localSubscriptionsEmpty')}</p>
+    <p class="saved-empty" x-show="!savedSubscriptionKeys.length && !localSubscriptionListError" x-cloak>
+      <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+      <span>{t('localSubscriptionsEmpty')}</span>
+    </p>
     <p class="error-text inline-feedback" role="status" x-text="localSubscriptionListError"></p>
     <ul class="saved-list">
       <template x-for="key in savedSubscriptionKeys" x-bind:key="key">
         <li class="saved-item">
-          <code x-text="key"></code>
-          <div class="inline-actions">
-            <button class="action quiet" type="button" x-on:click="if (loadLocalSubscription(key)) $refs.inputTextarea.focus()"
+          <span class="saved-key">
+            <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+            <code x-text="key"></code>
+          </span>
+          <div class="saved-actions">
+            <button class="action outline" type="button" x-on:click="if (loadLocalSubscription(key)) $refs.inputTextarea.focus()"
               x-bind:disabled="savingSubscription || savingConfig">{t('loadLocalSubscription')}</button>
-            <button class="action quiet danger" type="button" x-on:click="removeLocalSubscription(key)"
+            <button class="action square quiet danger" type="button" x-on:click="removeLocalSubscription(key)"
               x-bind:aria-label="$el.dataset.label + ' ' + key" data-label={t('removeLocalSubscription')}
               x-bind:disabled="savingSubscription"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
           </div>

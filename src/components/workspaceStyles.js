@@ -126,13 +126,19 @@ export const workspaceStyles = `
 
   .workspace-summary {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+    grid-template-columns: minmax(0, 1.18fr) minmax(340px, .82fr);
     align-items: start;
-    gap: clamp(20px, 3vw, 50px);
+    gap: 18px;
     margin-top: 26px;
   }
 
-  .source { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--editor); }
+  .source, .workspace-card {
+    min-width: 0;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .workspace-card { padding: 16px; }
   .editor-toolbar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -148,6 +154,7 @@ export const workspaceStyles = `
   .editor-toolbar h2 label { font-size: 14px; white-space: nowrap; }
   .editor-toolbar h2 i, .section-heading h2 i { color: var(--muted); }
   .editor-actions { flex-wrap: nowrap; }
+  .sublink-app .editor-size { flex: none; border-color: var(--border); }
   .short-code { display: flex; min-width: 0; align-items: center; justify-content: end; gap: 8px; font-size: 13px; }
   .short-code span { flex: none; }
   .short-code input { width: min(100%, 138px); }
@@ -162,8 +169,8 @@ export const workspaceStyles = `
   .sublink-app .source-input {
     display: block;
     width: 100%;
-    height: 720px;
-    min-height: 560px;
+    height: 360px;
+    min-height: 200px;
     resize: vertical;
     padding: 16px;
     border: 0;
@@ -172,6 +179,7 @@ export const workspaceStyles = `
   }
 
   .sublink-app .source-input:focus-visible { outline-offset: -2px; }
+  .sublink-app .source-expanded .source-input { height: 720px; }
   .input-meta {
     display: flex;
     align-items: center;
@@ -185,43 +193,108 @@ export const workspaceStyles = `
   .input-meta .action { min-height: 30px; }
   .editor-feedback { padding: 0 16px 10px; }
   .sublink-app .conversion-error { padding: 8px 16px; border-bottom: 1px solid var(--divider); }
-  .workspace-secondary { display: grid; min-width: 0; gap: 18px; }
-  .section-heading { min-height: 38px; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+  .workspace-secondary { display: grid; min-width: 0; gap: 12px; }
+  .section-heading { min-height: 38px; padding-bottom: 12px; border-bottom: 1px solid var(--divider); }
   .section-heading h2 { font-size: 17px; }
+  .workspace-card-title { min-width: 0; }
+  .workspace-card-title .fine { margin-top: 2px; }
   .workspace-summary .fine { font-size: 13px; }
-  :is(.format-list li, .saved-item) {
+  .status-pill {
+    flex: none;
+    min-height: 25px;
+    padding: 3px 9px;
+    border: 1px solid var(--divider);
+    border-radius: 999px;
+    background: var(--toolbar);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 17px;
+  }
+  .status-pill.ready { border-color: var(--accent); background: var(--selected); color: var(--on-selected); }
+  .format-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; }
+  .format-card {
+    min-width: 0;
+    min-height: 88px;
+    padding: 11px;
+    border: 1px solid var(--divider);
+    border-radius: 9px;
+    background: var(--editor);
+  }
+  .format-card.ready { border-color: color-mix(in srgb, var(--accent) 45%, var(--divider)); }
+  .format-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+  .format-name { display: flex; min-width: 0; align-items: center; gap: 8px; }
+  .format-name i { width: 16px; color: var(--accent); text-align: center; }
+  .format-name strong { font-size: 14px; }
+  .format-path {
+    display: block;
+    min-height: 19px;
+    margin-top: 7px;
+    overflow: hidden;
+    color: var(--muted);
+    font: 12px/1.55 ui-monospace, "SFMono-Regular", Menlo, monospace;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .format-path:not(.muted) { color: var(--ink); }
+  .sublink-app .action.copy-action { min-height: 28px; padding: 3px 7px; }
+  .format-card .link-field { width: 100%; margin-top: 7px; font-size: 12px; }
+  .saved-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 60px;
+    margin-top: 12px;
+    border: 1px dashed var(--divider);
+    border-radius: 9px;
+    color: var(--muted);
+  }
+  .saved-list { display: grid; gap: 8px; max-height: 232px; padding-top: 12px; overflow-y: auto; }
+  .saved-item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 8px;
-    min-height: 46px;
-    border-bottom: 1px solid var(--divider);
+    column-gap: 12px;
+    min-height: 52px;
+    padding: 7px 7px 7px 11px;
+    border: 1px solid var(--divider);
+    border-radius: 9px;
+    background: var(--editor);
   }
 
-  .format-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; padding: 6px 4px; }
-  :is(.format-name, .saved-item) code { overflow-wrap: anywhere; min-width: 0; }
-  .sublink-app .action.copy-action { color: var(--ink); }
-  .format-list .link-field { grid-column: 1 / -1; width: 100%; margin-bottom: 8px; }
-  .saved-item code { padding-inline: 4px; }
-  .saved-item .inline-actions { flex-wrap: nowrap; }
-  .saved-list { max-height: 280px; overflow-y: auto; }
+  .saved-key { display: flex; min-width: 0; align-items: center; gap: 8px; }
+  .saved-key i { flex: none; color: var(--accent); }
+  .saved-key code { min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+  .saved-actions { display: flex; flex: none; align-items: center; gap: 2px; }
+  .saved-actions .action { min-height: 34px; }
 
   .sublink-app .settings-trigger {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: transparent;
+    gap: 12px;
+    min-height: 68px;
+    padding: 10px 12px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    background: var(--surface);
     text-align: start;
-    font-weight: 680;
   }
 
-  .settings-trigger i { color: var(--muted); }
-  .settings-trigger i:last-child { font-size: 11px; }
+  .settings-trigger-icon {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+  .settings-trigger-copy { display: grid; min-width: 0; gap: 1px; }
+  .settings-trigger-copy strong { font-size: 14px; }
+  .settings-trigger-copy small { overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  .settings-trigger > i:last-child { color: var(--muted); font-size: 11px; }
   .settings-trigger:not(:disabled):hover { background: var(--soft); }
   .settings-trigger:disabled { opacity: .52; cursor: default; }
   .sublink-app:has(.settings-dialog[open]) { overflow: hidden; }
@@ -338,12 +411,14 @@ export const workspaceStyles = `
     .editor-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
     .short-code { grid-column: 1 / -1; grid-row: 2; justify-content: start; }
     .short-code input { flex: 1; max-width: 220px; }
+    .workspace-summary { grid-template-columns: minmax(0, 1fr); }
   }
 
   @media (max-width: 720px) {
     .workspace-summary { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .sublink-app main { padding-top: 19px; }
-    .sublink-app .source-input { height: 430px; min-height: 360px; padding-inline: 11px; }
+    .sublink-app .source-input { height: 245px; padding-inline: 11px; }
+    .sublink-app .source-expanded .source-input { height: clamp(380px, 72dvh, 720px); }
     .editor-toolbar, .input-meta { padding-inline: 10px; }
     .sublink-app .settings-dialog { width: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
     .settings-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -355,6 +430,15 @@ export const workspaceStyles = `
   }
 
   @media (max-width: 480px) {
+    .sublink-app .editor-actions .action:not(.square) { padding-inline: 7px; }
+    .editor-actions .primary i { display: none; }
+    .workspace-card { padding: 12px; }
+    .section-heading { align-items: flex-start; }
+    .workspace-card-title .fine { max-width: 220px; }
+    .format-list { grid-template-columns: minmax(0, 1fr); }
+    .saved-item { column-gap: 6px; padding-inline: 9px 5px; }
+    .saved-actions .action.outline { padding-inline: 7px; }
+    .settings-trigger-copy small { white-space: normal; }
     .settings-field-grid, .settings-content .field-grid { grid-template-columns: minmax(0, 1fr); }
   }
 

@@ -76,6 +76,7 @@ export const formLogicFn = (localSubscriptions) => {
 
         return {
             input: '',
+            editorExpanded: false,
             settingsOpen: false,
             settingsPanel: 'nodes',
             nodeGroup: 'checkedNodes',
@@ -262,6 +263,11 @@ export const formLogicFn = (localSubscriptions) => {
                         localStorage.setItem('manualNodesChecked', JSON.stringify(val));
                     }
                 }, { deep: true });
+            },
+
+            toggleEditorSize() {
+                this.$refs.inputTextarea.style.removeProperty('height');
+                this.editorExpanded = !this.editorExpanded;
             },
 
             openSettings() {
