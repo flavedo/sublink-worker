@@ -16,7 +16,7 @@ function defaultIsSame(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export function addProxyWithDedup(collection, proxy, { getName = defaultGetName, setName = defaultSetName, isSame = defaultIsSame } = {}) {
+export function addProxyWithDedup(collection, proxy, { getName = defaultGetName, setName = defaultSetName, isSame = defaultIsSame, exactName = false } = {}) {
     if (!proxy) return;
     if (!Array.isArray(collection)) {
         throw new Error('addProxyWithDedup expects the target collection to be an array');
@@ -24,18 +24,17 @@ export function addProxyWithDedup(collection, proxy, { getName = defaultGetName,
 
     let candidate = proxy;
     const targetName = getName(candidate) || '';
-    const similarProxies = collection.filter(item => {
-        const name = getName(item) || '';
-        return targetName && name.includes(targetName);
-    });
-
     const hasIdentical = collection.some(item => isSame(item, candidate));
     if (hasIdentical) {
         return;
     }
 
-    if (similarProxies.length > 0 && typeof setName === 'function' && targetName) {
-        const updated = setName(candidate, `${targetName} ${similarProxies.length + 1}`);
+    const names = collection.map(item => getName(item) || '');
+    const matchingNames = targetName ? names.filter(name => exactName ? name === targetName : name.includes(targetName)) : [];
+    if (typeof setName === 'function' && matchingNames.length) {
+        let suffix = matchingNames.length + 1;
+        while (exactName && names.includes(`${targetName} ${suffix}`)) suffix++;
+        const updated = setName(candidate, `${targetName} ${suffix}`);
         if (typeof updated !== 'undefined') {
             candidate = updated;
         }

@@ -105,6 +105,28 @@ describe('Auto Proxy Providers Detection', () => {
             // Should have parsed proxies from sing-box config
             expect(config.proxies.length).toBeGreaterThan(0);
         });
+
+        it('filters compatible subscriptions while preserving native Clash proxy fields', async () => {
+            const name = '🇭🇰 [IPLC-移动优化-香港2] ✨ 2x';
+            const label = '🇭🇰 香港 2 · IPLC/移动 · 2×';
+            const url = 'https://example.com/filtered-clash-sub';
+            const native = { name, type: 'wireguard', server: 'hk.example.com', port: 443, ip: '192.0.2.1' };
+            fetchSubscriptionWithFormat.mockResolvedValue({
+                content: yaml.dump({
+                    proxies: [native, { ...native, name: '公告：每周一维护' }],
+                    'mixed-port': 20001,
+                }),
+                format: 'clash',
+                url,
+            });
+            const builder = new ClashConfigBuilder(url, [], [], undefined, 'zh-CN', 'test-agent', false,
+                undefined, undefined, true, false, false, [], [], null, { filterNotices: true, compactNames: true });
+            const config = yaml.load(await builder.build());
+
+            expect(config.proxies).toEqual([{ ...native, name: label }]);
+            expect(config['proxy-providers']).toBeUndefined();
+            expect(config['mixed-port']).not.toBe(20001);
+        });
     });
 
     describe('Sing-Box Builder', () => {

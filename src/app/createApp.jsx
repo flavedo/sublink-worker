@@ -10,6 +10,7 @@ import { SingboxConfigBuilder } from '../builders/SingboxConfigBuilder.js';
 import { ClashConfigBuilder } from '../builders/ClashConfigBuilder.js';
 import { SurgeConfigBuilder } from '../builders/SurgeConfigBuilder.js';
 import { BaseConfigBuilder } from '../builders/BaseConfigBuilder.js';
+import { getCompactNodeNames, presentShareLinks } from '../parsers/nodePresentation.js';
 import { createTranslator, resolveLanguage } from '../i18n/index.js';
 import { encodeBase64, tryDecodeSubscriptionLines } from '../utils.js';
 import { ShortLinkService } from '../services/shortLinkService.js';
@@ -151,7 +152,8 @@ export function createApp(bindings = {}) {
                 includeAutoSelect,
                 includePrioritySelect,
                 selectNodes,
-                manualNodes
+                manualNodes,
+                parseNodeOptions(c)
             );
             await builder.build();
             return c.json(builder.config);
@@ -219,7 +221,8 @@ export function createApp(bindings = {}) {
                 includePrioritySelect,
                 selectNodes,
                 manualNodes,
-                residentialOptions
+                residentialOptions,
+                parseNodeOptions(c)
             );
             await builder.build();
             return c.text(builder.formatConfig(), 200, {
@@ -253,6 +256,7 @@ export function createApp(bindings = {}) {
                 baseConfig = await storage.getConfigById(configId);
             }
 
+            const nodeOptions = parseNodeOptions(c);
             const builder = new SurgeConfigBuilder(
                 config,
                 selectedRules,
@@ -263,12 +267,15 @@ export function createApp(bindings = {}) {
                 includeAutoSelect,
                 includePrioritySelect,
                 selectNodes,
-                manualNodes
+                manualNodes,
+                nodeOptions
             );
             builder.setSubscriptionUrl(c.req.url);
             await builder.build();
 
-            c.header('subscription-userinfo', 'upload=0; download=0; total=10737418240; expire=2546249531');
+            if (!nodeOptions.filterNotices) {
+                c.header('subscription-userinfo', 'upload=0; download=0; total=10737418240; expire=2546249531');
+            }
             return c.text(builder.formatConfig());
         } catch (error) {
             return handleError(c, error, runtime.logger);
@@ -329,9 +336,14 @@ export function createApp(bindings = {}) {
         }
         const ua = c.req.query('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
         try {
-            const builder = new BaseConfigBuilder(config, {}, resolveLanguage(c.get('lang')), ua);
+            const nodeOptions = parseNodeOptions(c);
+            const builder = new BaseConfigBuilder(config, {}, resolveLanguage(c.get('lang')), ua,
+                true, false, [], [], { ...nodeOptions, preview: true });
             const items = await builder.parseCustomItems();
             const nodes = [...new Set(items.map(item => item?.tag).filter(Boolean))];
+            if (nodeOptions.compactNames) {
+                return c.json({ nodes, nodeLabels: Object.fromEntries(getCompactNodeNames(nodes)) });
+            }
             return c.json({ nodes });
         } catch (error) {
             return c.json({ nodes: [], error: error?.message || 'Failed to parse nodes' });
@@ -370,9 +382,13 @@ export function createApp(bindings = {}) {
             }
         }
 
-        const finalString = finalProxyList.join('\n');
+        const nodeOptions = parseNodeOptions(c);
+        const links = nodeOptions.filterNotices || nodeOptions.compactNames
+            ? presentShareLinks(finalProxyList, nodeOptions)
+            : finalProxyList;
+        const finalString = links.join('\n');
         if (!finalString) {
-            return c.text('Missing config parameter', 400);
+            return c.text(finalProxyList.length ? 'No nodes remain after filtering' : 'Missing config parameter', 400);
         }
 
         return c.text(encodeBase64(finalString));
@@ -516,6 +532,15 @@ function parseSelectNodes(raw) {
 
 function parseBooleanFlag(value) {
     return value === 'true' || value === true;
+}
+
+function parseNodeOptions(c) {
+    return {
+        filterNotices: parseBooleanFlag(c.req.query('filter_notices')),
+        compactNames: parseBooleanFlag(c.req.query('compact_names')),
+        noticeKeywords: (c.req.query('notice_keywords') || '').split('\n')
+            .map(keyword => keyword.normalize('NFKC').trim().toLowerCase()).filter(Boolean),
+    };
 }
 
 function parseSemverLike(value) {

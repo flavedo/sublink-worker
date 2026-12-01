@@ -115,12 +115,14 @@ function parseInterval(interval) {
  * @param {string} content - The content to parse
  * @returns {object|null} - Parsed result or null if not Clash format
  */
-export function parseClashYaml(content) {
+export function parseClashYaml(content, preserveProxies = false) {
     try {
         const parsed = yaml.load(content);
         if (parsed && typeof parsed === 'object' && Array.isArray(parsed.proxies)) {
             const proxies = parsed.proxies
-                .map(p => convertYamlProxyToObject(p))
+                .map(p => preserveProxies && typeof p?.name === 'string' && p.type
+                    ? { tag: p.name, nativeClashProxy: p }
+                    : convertYamlProxyToObject(p))
                 .filter(p => p != null);
             if (proxies.length > 0) {
                 const configOverrides = deepCopy(parsed);
@@ -250,7 +252,7 @@ function parseSurgeProxyGroupLine(line) {
  * @param {string} content - The decoded subscription content
  * @returns {object|string[]} - Parsed config object or array of lines
  */
-export function parseSubscriptionContent(content) {
+export function parseSubscriptionContent(content, { preserveClashProxies = false } = {}) {
     if (!content || typeof content !== 'string') {
         return [];
     }
@@ -267,7 +269,7 @@ export function parseSubscriptionContent(content) {
     }
 
     // Try Clash YAML
-    const clashResult = parseClashYaml(trimmed);
+    const clashResult = parseClashYaml(trimmed, preserveClashProxies);
     if (clashResult) {
         return clashResult;
     }

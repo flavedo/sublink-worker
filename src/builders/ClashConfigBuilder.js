@@ -41,11 +41,11 @@ function supportsMrsFormat(userAgent) {
 }
 
 export class ClashConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true, skipCertVerify = false, includePrioritySelect = false, selectNodes = [], manualNodes = [], residentialOptions = null) {
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true, skipCertVerify = false, includePrioritySelect = false, selectNodes = [], manualNodes = [], residentialOptions = null, nodeOptions = {}) {
         if (!baseConfig) {
             baseConfig = CLASH_CONFIG;
         }
-        super(inputString, baseConfig, lang, userAgent, includeAutoSelect, includePrioritySelect, selectNodes, manualNodes);
+        super(inputString, baseConfig, lang, userAgent, includeAutoSelect, includePrioritySelect, selectNodes, manualNodes, nodeOptions);
         this.selectedRules = selectedRules;
         this.customRules = customRules;
         this.enableClashUI = enableClashUI;
@@ -120,6 +120,11 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
     }
 
     convertProxy(proxy) {
+        if (proxy.nativeClashProxy) {
+            const native = { ...proxy.nativeClashProxy, name: proxy.tag };
+            if (native['dialer-proxy']) native['dialer-proxy'] = this.getPresentedNodeName(native['dialer-proxy']);
+            return native;
+        }
         switch (proxy.type) {
             case 'shadowsocks':
                 return {
@@ -296,6 +301,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
     addProxyToConfig(proxy) {
         this.config.proxies = this.config.proxies || [];
         addProxyWithDedup(this.config.proxies, proxy, {
+            exactName: this.nodeOptions.compactNames,
             getName: (item) => item?.name,
             setName: (item, name) => {
                 if (item) item.name = name;
@@ -327,7 +333,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         try {
             const nodeSelectName = this.t('outboundNames.Node Select');
             const autoSelectName = this.t('outboundNames.Auto Select');
-            let frontProxy = this.residentialOptions.frontProxy;
+            let frontProxy = this.getPresentedNodeName(this.residentialOptions.frontProxy);
             const useResidentialFront = !frontProxy || ['node-select', 'Node Select', nodeSelectName].includes(frontProxy);
 
             if (useResidentialFront) {
@@ -686,7 +692,8 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
                 (!group.proxies || group.proxies.length === 0) &&
                 (!group.use || group.use.length === 0)) {
                 // Fill with all available proxies
-                group.proxies = [...proxyList];
+                group.proxies = this.nodeOptions.filterNotices && !proxyList.length && !providerNames.length
+                    ? ['DIRECT'] : [...proxyList];
                 // Also use all providers if available
                 if (providerNames.length > 0) {
                     group.use = [...providerNames];

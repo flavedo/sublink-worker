@@ -126,6 +126,12 @@ export const formLogicFn = (localSubscriptions) => {
             autoNodesOpen: false,
             manualNodesOpen: false,
             nodes: [],
+            nodeLabels: {},
+            nodesQuery: '',
+            pendingNodeSelection: null,
+            filterNotices: false,
+            compactNames: false,
+            noticeKeywords: '',
             checkedNodes: [],
             checkedManualNodes: [],
             nodesTimer: null,
@@ -157,7 +163,6 @@ export const formLogicFn = (localSubscriptions) => {
 
                 // Load saved data
                 this.input = localStorage.getItem('inputTextarea') || '';
-                this.loadNodes();
                 this.showAdvanced = localStorage.getItem('advancedToggle') === 'true';
                 this.includeAutoSelect = localStorage.getItem('includeAutoSelect') !== 'false';
                 this.includePrioritySelect = localStorage.getItem('includePrioritySelect') === 'true';
@@ -166,6 +171,7 @@ export const formLogicFn = (localSubscriptions) => {
                 this.externalUiDownloadUrl = localStorage.getItem('externalUiDownloadUrl') || '';
                 this.skipCertVerify = localStorage.getItem('skipCertVerify') === 'true';
                 this.customUA = localStorage.getItem('userAgent') || '';
+                this.loadNodes();
                 this.configEditor = localStorage.getItem('configEditor') || '';
                 this.configType = localStorage.getItem('configType') || 'singbox';
                 this.customShortCode = localStorage.getItem('customShortCode') || '';
@@ -226,11 +232,15 @@ export const formLogicFn = (localSubscriptions) => {
                     localStorage.setItem('inputTextarea', val);
                     if (this.restoredSubscriptionInput !== val) {
                         this.restoredSubscriptionInput = null;
+                        this.pendingNodeSelection = null;
                         this.handleInputChange(val);
                     }
                     this.$nextTick(() => this.autoResizeTextarea());
                     this.loadNodes();
                 });
+                this.$watch('filterNotices', () => this.loadNodes());
+                this.$watch('compactNames', () => this.loadNodes());
+                this.$watch('noticeKeywords', () => this.loadNodes());
                 this.$watch('showAdvanced', val => localStorage.setItem('advancedToggle', val));
                 this.$watch('includeAutoSelect', val => localStorage.setItem('includeAutoSelect', val));
                 this.$watch('includePrioritySelect', val => localStorage.setItem('includePrioritySelect', val));
@@ -293,31 +303,65 @@ export const formLogicFn = (localSubscriptions) => {
                 const val = (this.input || '').trim();
                 clearTimeout(this.nodesTimer);
                 if (!val) {
+                    this.nodesQuery = '';
                     this.nodes = [];
+                    this.nodeLabels = {};
                     this.checkedNodes = [];
                     this.checkedManualNodes = [];
                     return;
                 }
+                const params = new URLSearchParams({ config: val });
+                if (this.customUA) params.append('ua', this.customUA);
+                this.appendNodeOptions(params);
+                const query = params.toString();
+                this.nodesQuery = query;
                 this.nodesTimer = setTimeout(async () => {
                     try {
-                        const params = new URLSearchParams();
-                        params.append('config', val);
-                        if (this.customUA) params.append('ua', this.customUA);
-                        const response = await fetch(`/nodes?${params.toString()}`);
+                        const response = await fetch(`/nodes?${query}`);
                         if (!response.ok) return;
                         const data = await response.json();
-                        if (val !== this.input.trim()) return;
+                        if (query !== this.nodesQuery) return;
                         const nodes = Array.isArray(data.nodes) ? data.nodes : [];
                         this.nodes = nodes;
-                        // Restore previously saved choices (by node name); fall back to all selected
-                        const savedChecked = this.getSavedCheckedNodes(nodes, 'selectNodesChecked');
+                        this.nodeLabels = data.nodeLabels || {};
+                        const restored = this.pendingNodeSelection;
+                        this.pendingNodeSelection = null;
+                        const savedChecked = restored
+                            ? this.matchCheckedNodes(nodes, restored.auto)
+                            : this.getSavedCheckedNodes(nodes, 'selectNodesChecked');
                         this.checkedNodes = savedChecked ?? [...nodes];
-                        const savedManualChecked = this.getSavedCheckedNodes(nodes, 'manualNodesChecked');
+                        const savedManualChecked = restored
+                            ? this.matchCheckedNodes(nodes, restored.manual)
+                            : this.getSavedCheckedNodes(nodes, 'manualNodesChecked');
                         this.checkedManualNodes = savedManualChecked ?? [...nodes];
                     } catch (error) {
                         console.warn('Failed to load nodes:', error);
                     }
                 }, 800);
+            },
+
+            appendNodeOptions(params) {
+                if (this.filterNotices) {
+                    params.set('filter_notices', 'true');
+                    if (this.noticeKeywords.trim()) params.set('notice_keywords', this.noticeKeywords.trim());
+                }
+                if (this.compactNames) params.set('compact_names', 'true');
+            },
+
+            restoreNodeOptions(params) {
+                this.filterNotices = params.get('filter_notices') === 'true';
+                this.compactNames = params.get('compact_names') === 'true';
+                this.noticeKeywords = params.get('notice_keywords') || '';
+                const auto = (params.get('selectNodes') || params.get('autoSelectNodes') || '').split(',').filter(Boolean);
+                const manual = (params.get('manualNodes') || params.get('manualSelectNodes') ||
+                    params.get('selectManualNodes') || '').split(',').filter(Boolean);
+                this.pendingNodeSelection = { auto, manual };
+                this.checkedNodes = auto;
+                this.checkedManualNodes = manual;
+            },
+
+            nodeLabel(name) {
+                return Object.hasOwn(this.nodeLabels, name) ? this.nodeLabels[name] : name;
             },
 
             checkAllNodes() {
@@ -412,19 +456,21 @@ export const formLogicFn = (localSubscriptions) => {
             // Restore previously saved checked nodes (by name) that still exist in the
             // current node list. Returns null when there is no usable saved selection.
             getSavedCheckedNodes(nodes, storageKey = 'selectNodesChecked') {
-                if (!Array.isArray(nodes) || !nodes.length) return null;
                 try {
-                    const saved = JSON.parse(localStorage.getItem(storageKey));
-                    if (!Array.isArray(saved) || !saved.length) return null;
-                    const available = new Set(nodes);
-                    const selected = new Set(saved.map(name =>
-                        typeof name === 'string' && !available.has(name) ? name.trim() : name
-                    ));
-                    const restored = nodes.filter(node => selected.has(node));
-                    return restored.length ? restored : null;
+                    return this.matchCheckedNodes(nodes, JSON.parse(localStorage.getItem(storageKey)));
                 } catch {
                     return null;
                 }
+            },
+
+            matchCheckedNodes(nodes, saved) {
+                if (!Array.isArray(nodes) || !Array.isArray(saved) || !saved.length) return null;
+                const available = new Set(nodes);
+                const selected = new Set(saved.map(name =>
+                    typeof name === 'string' && !available.has(name) ? name.trim() : name
+                ));
+                const restored = nodes.filter(node => selected.has(node));
+                return restored.length ? restored : null;
             },
 
             // Serialize the checked nodes for the selectNodes query param.
@@ -606,6 +652,7 @@ export const formLogicFn = (localSubscriptions) => {
                 if (this.savingSubscription) return;
                 if (confirm(window.APP_TRANSLATIONS.confirmClearAll)) {
                     this.input = '';
+                    this.restoreNodeOptions(new URLSearchParams());
                     this.generatedLinks = null;
                     this.shortenedLinks = null;
                     this.showShortLinks = false;
@@ -640,6 +687,7 @@ export const formLogicFn = (localSubscriptions) => {
                     params.append('config', this.input);
                     params.append('ua', this.customUA);
                     params.append('selectedRules', JSON.stringify(this.selectedRules));
+                    this.appendNodeOptions(params);
 
                     const selectNodes = this.getSelectNodesParam();
                     if (selectNodes) params.append('selectNodes', selectNodes);
@@ -717,7 +765,8 @@ export const formLogicFn = (localSubscriptions) => {
                 if (this.savingSubscription) return;
                 try {
                     const record = localSubscriptions.read(key);
-                    const input = new URLSearchParams(record?.queryString).get('config');
+                    const params = new URLSearchParams(record?.queryString);
+                    const input = params.get('config');
                     if (input === null) {
                         this.refreshLocalSubscriptions();
                         this.localSubscriptionListError = window.APP_TRANSLATIONS.loadLocalSubscriptionFailed;
@@ -726,7 +775,9 @@ export const formLogicFn = (localSubscriptions) => {
 
                     clearTimeout(this.parseDebounceTimer);
                     this.restoredSubscriptionInput = input;
+                    this.restoreNodeOptions(params);
                     this.input = input;
+                    this.loadNodes();
                     this.customShortCode = key;
                     this.generatedLinks = buildLinks(record.queryString);
                     this.shortenedLinks = record.shortLinkReady ? buildLinks('', key) : null;
@@ -755,8 +806,12 @@ export const formLogicFn = (localSubscriptions) => {
                 if (!this.generatedLinks || this.savingSubscription) return;
                 const messages = window.APP_TRANSLATIONS;
                 const longLink = this.generatedLinks.xray;
-                const queryString = new URL(longLink).search;
-                if (new URLSearchParams(queryString).get('config') !== this.input) {
+                const { search: queryString, searchParams } = new URL(longLink);
+                const nodeOptions = new URLSearchParams();
+                this.appendNodeOptions(nodeOptions);
+                const nodeOptionsChanged = ['filter_notices', 'compact_names', 'notice_keywords']
+                    .some(key => searchParams.get(key) !== nodeOptions.get(key));
+                if (searchParams.get('config') !== this.input || nodeOptionsChanged) {
                     this.localSubscriptionStatus = messages.staleLocalSubscriptionInput;
                     return;
                 }
@@ -907,6 +962,7 @@ export const formLogicFn = (localSubscriptions) => {
                 // Extract config (the original subscription URLs)
                 const config = params.get('config');
                 if (config) {
+                    this.restoredSubscriptionInput = config;
                     this.input = config;
                 }
 
@@ -924,17 +980,10 @@ export const formLogicFn = (localSubscriptions) => {
                     }
                 }
 
-                const selectNodes = params.get('selectNodes');
-                if (selectNodes) {
-                    this.checkedNodes = selectNodes.split(',').filter(Boolean);
-                    this.autoNodesOpen = true;
-                }
-
-                const selectManualNodes = params.get('selectManualNodes');
-                if (selectManualNodes) {
-                    this.checkedManualNodes = selectManualNodes.split(',').filter(Boolean);
-                    this.manualNodesOpen = true;
-                }
+                this.restoreNodeOptions(params);
+                if (this.checkedNodes.length) this.autoNodesOpen = true;
+                if (this.checkedManualNodes.length) this.manualNodesOpen = true;
+                this.loadNodes();
 
                 // Extract other parameters
                 this.includeAutoSelect = params.get('include_auto_select') !== 'false';

@@ -4,9 +4,9 @@ import { addProxyWithDedup } from './helpers/proxyHelpers.js';
 import { buildSelectorMembers, buildNodeSelectMembers, buildPrioritySelectMembers, uniqueNames } from './helpers/groupBuilder.js';
 
 export class SurgeConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = []) {
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [], nodeOptions = {}) {
         const resolvedBaseConfig = baseConfig ?? SURGE_CONFIG;
-        super(inputString, resolvedBaseConfig, lang, userAgent, includeAutoSelect, includePrioritySelect, selectNodes, manualNodes);
+        super(inputString, resolvedBaseConfig, lang, userAgent, includeAutoSelect, includePrioritySelect, selectNodes, manualNodes, nodeOptions);
         this.selectedRules = selectedRules;
         this.customRules = customRules;
         this.subscriptionUrl = null;
@@ -134,6 +134,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
     addProxyToConfig(proxy) {
         this.config.proxies = this.config.proxies || [];
         addProxyWithDedup(this.config.proxies, proxy, {
+            exactName: this.nodeOptions.compactNames,
             getName: (item) => this.getProxyName(item),
             setName: (value, name) => {
                 const equalsPos = typeof value === 'string' ? value.indexOf('=') : -1;
@@ -249,11 +250,15 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         this.config['proxy-groups'] = this.config['proxy-groups'] || [];
         const name = this.t('outboundNames.Auto Select');
         if (this.hasProxyGroup(name)) return;
+        let candidates = this.filterSelectableNodes(proxyList);
+        if (this.nodeOptions.filterNotices && !candidates.length) {
+            candidates = proxyList.length ? proxyList : ['DIRECT'];
+        }
         this.config['proxy-groups'].push(
             this.createProxyGroup(
                 name,
                 'url-test',
-                this.sanitizeOptions(this.filterSelectableNodes(proxyList)),
+                candidates,
                 ', url=http://www.gstatic.com/generate_204, interval=300'
             )
         );

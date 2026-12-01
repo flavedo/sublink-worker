@@ -7,9 +7,9 @@ import { buildSelectorMembers as buildSelectorMemberList, buildNodeSelectMembers
 import { normalizeGroupName } from './helpers/groupNameUtils.js';
 
 export class SingboxConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, enableClashUI = false, externalController, externalUiDownloadUrl, singboxVersion = '1.12', includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = []) {
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, enableClashUI = false, externalController, externalUiDownloadUrl, singboxVersion = '1.12', includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [], nodeOptions = {}) {
         const resolvedBaseConfig = baseConfig ?? SING_BOX_CONFIG;
-        super(inputString, resolvedBaseConfig, lang, userAgent, includeAutoSelect, includePrioritySelect, selectNodes, manualNodes);
+        super(inputString, resolvedBaseConfig, lang, userAgent, includeAutoSelect, includePrioritySelect, selectNodes, manualNodes, nodeOptions);
 
         this.selectedRules = selectedRules;
         this.customRules = customRules;
@@ -119,6 +119,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
     addProxyToConfig(proxy) {
         this.config.outbounds = this.config.outbounds || [];
         addProxyWithDedup(this.config.outbounds, proxy, {
+            exactName: this.nodeOptions.compactNames,
             getName: (item) => item?.tag,
             setName: (item, name) => {
                 if (item) item.tag = name;
@@ -366,7 +367,8 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
                 (!outbound.outbounds || outbound.outbounds.length === 0) &&
                 (!outbound.providers || outbound.providers.length === 0)) {
                 // Fill with all available proxy tags
-                outbound.outbounds = [...proxyList];
+                outbound.outbounds = this.nodeOptions.filterNotices && !proxyList.length && !providerTags.length
+                    ? ['DIRECT'] : [...proxyList];
                 // Also use all providers if available
                 if (providerTags.length > 0) {
                     outbound.providers = [...providerTags];

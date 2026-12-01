@@ -123,6 +123,26 @@ export const Form = (props) => {
             }
           ]}
         />
+        <div class="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700">
+          <div class="flex flex-wrap gap-x-6 gap-y-3">
+            <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input type="checkbox" x-model="filterNotices" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+              {t('filterNoticeNodes')}
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input type="checkbox" x-model="compactNames" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+              {t('compactNodeNames')}
+            </label>
+          </div>
+          <div x-show="filterNotices" x-cloak class="mt-3">
+            <label for="notice-keywords" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t('noticeKeywords')}
+            </label>
+            <textarea id="notice-keywords" x-model="noticeKeywords" rows={2}
+              placeholder={t('noticeKeywordsPlaceholder')}
+              class="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-primary-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"></textarea>
+          </div>
+        </div>
       </div>
 
       {/* Auto Node Selection */}
@@ -191,7 +211,7 @@ export const Form = (props) => {
                   x-model="checkedNodes"
                   class="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500 dark:bg-gray-700 dark:border-gray-600"
                 />
-                <span class="text-sm text-gray-700 dark:text-gray-300 truncate" x-text="node"></span>
+                <span class="min-w-0 break-words text-sm text-gray-700 dark:text-gray-300" x-text="nodeLabel(node)" x-bind:title="node"></span>
               </label>
             </template>
           </div>
@@ -264,7 +284,7 @@ export const Form = (props) => {
                   x-model="checkedManualNodes"
                   class="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500 dark:bg-gray-700 dark:border-gray-600"
                 />
-                <span class="text-sm text-gray-700 dark:text-gray-300 truncate" x-text="node"></span>
+                <span class="min-w-0 break-words text-sm text-gray-700 dark:text-gray-300" x-text="nodeLabel(node)" x-bind:title="node"></span>
               </label>
             </template>
           </div>

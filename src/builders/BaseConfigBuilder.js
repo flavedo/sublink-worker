@@ -1,10 +1,11 @@
 import { ProxyParser } from '../parsers/index.js';
+import { getCompactNodeNames, keepSubscriptionNode } from '../parsers/nodePresentation.js';
 import { deepCopy, tryDecodeSubscriptionLines, decodeBase64 } from '../utils.js';
 import { createTranslator } from '../i18n/index.js';
 import { generateRules, getOutbounds, PREDEFINED_RULE_SETS } from '../config/index.js';
 
 export class BaseConfigBuilder {
-    constructor(inputString, baseConfig, lang, userAgent, includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = []) {
+    constructor(inputString, baseConfig, lang, userAgent, includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [], nodeOptions = {}) {
         this.inputString = inputString;
         this.config = deepCopy(baseConfig);
         this.customRules = [];
@@ -16,6 +17,8 @@ export class BaseConfigBuilder {
         this.includePrioritySelect = includePrioritySelect;
         this.selectNodes = selectNodes;
         this.manualNodes = manualNodes;
+        this.nodeOptions = nodeOptions;
+        this.nodeNames = new Map();
         this.providerUrls = [];  // URLs to use as providers (auto-sync)
     }
 
@@ -27,14 +30,23 @@ export class BaseConfigBuilder {
     }
 
     async parseCustomItems() {
+        const items = await this.parseSubscription();
+        return items.filter(item => keepSubscriptionNode(item?.tag, this.nodeOptions));
+    }
+
+    async parseSubscription() {
         const input = this.inputString || '';
         const parsedItems = [];
 
         // Import the content parser for direct input parsing
         const { parseSubscriptionContent } = await import('../parsers/subscription/subscriptionContentParser.js');
+        const customizeNodes = this.nodeOptions.filterNotices || this.nodeOptions.compactNames;
+        const parseOptions = {
+            preserveClashProxies: customizeNodes && (this.nodeOptions.preview || this.isCompatibleProviderFormat('clash'))
+        };
 
         // Try to parse the entire input as a config format (Sing-Box JSON or Clash YAML)
-        const directResult = parseSubscriptionContent(input);
+        const directResult = parseSubscriptionContent(input, parseOptions);
         if (directResult && typeof directResult === 'object' && directResult.type) {
             // It's a parsed config (singboxConfig or yamlConfig)
             if (directResult.config) {
@@ -57,7 +69,7 @@ export class BaseConfigBuilder {
                 const sanitized = input.replace(/\s+/g, '');
                 const decodedWhole = decodeBase64(sanitized);
                 if (typeof decodedWhole === 'string') {
-                    const decodedResult = parseSubscriptionContent(decodedWhole);
+                    const decodedResult = parseSubscriptionContent(decodedWhole, parseOptions);
                     if (decodedResult && typeof decodedResult === 'object' && decodedResult.type) {
                         if (decodedResult.config) {
                             this.applyConfigOverrides(decodedResult.config);
@@ -96,15 +108,20 @@ export class BaseConfigBuilder {
                             const { content, format, url: originalUrl } = fetchResult;
 
                             // If format is compatible with target client, use as provider
-                            if (this.isCompatibleProviderFormat(format)) {
+                            const compatible = this.isCompatibleProviderFormat(format);
+                            if (compatible && !customizeNodes) {
                                 this.providerUrls.push(originalUrl);
                                 continue;  // Skip parsing, will be used as provider
                             }
 
                             // Otherwise parse the content as usual
-                            const result = parseSubscriptionContent(content);
+                            const result = parseSubscriptionContent(content, parseOptions);
+                            if (compatible && Array.isArray(result)) {
+                                this.providerUrls.push(originalUrl);
+                                continue;
+                            }
                             if (result && typeof result === 'object' && (result.type === 'yamlConfig' || result.type === 'singboxConfig' || result.type === 'surgeConfig')) {
-                                if (result.config) {
+                                if (!compatible && result.config) {
                                     this.applyConfigOverrides(result.config);
                                 }
                                 if (Array.isArray(result.proxies)) {
@@ -272,6 +289,10 @@ export class BaseConfigBuilder {
         return this.getProxies().map(proxy => this.getProxyName(proxy));
     }
 
+    getPresentedNodeName(name) {
+        return this.nodeNames.get(name) ?? name;
+    }
+
     /**
      * Restrict a proxy name list to the nodes the user selected for
      * the Auto Select / Node Select groups. Empty selection means all nodes.
@@ -282,7 +303,7 @@ export class BaseConfigBuilder {
         if (!Array.isArray(this.selectNodes) || this.selectNodes.length === 0) {
             return proxyList;
         }
-        const selected = new Set(this.selectNodes);
+        const selected = new Set(this.selectNodes.map(name => this.getPresentedNodeName(name)));
         return proxyList.filter(name => selected.has(name));
     }
 
@@ -296,7 +317,7 @@ export class BaseConfigBuilder {
         if (!Array.isArray(this.manualNodes) || this.manualNodes.length === 0) {
             return proxyList;
         }
-        const selected = new Set(this.manualNodes);
+        const selected = new Set(this.manualNodes.map(name => this.getPresentedNodeName(name)));
         return proxyList.filter(name => selected.has(name));
     }
 
@@ -338,9 +359,15 @@ export class BaseConfigBuilder {
 
     addCustomItems(customItems) {
         const validItems = customItems.filter(item => item != null);
+        if (this.nodeOptions.compactNames) {
+            this.nodeNames = getCompactNodeNames(validItems.map(item => item.tag));
+        }
         validItems.forEach(item => {
             if (item?.tag) {
-                const convertedProxy = this.convertProxy(item);
+                const tag = this.getPresentedNodeName(item.tag);
+                const detour = this.getPresentedNodeName(item.detour);
+                const proxy = tag === item.tag && detour === item.detour ? item : { ...item, tag, detour };
+                const convertedProxy = this.convertProxy(proxy);
                 if (convertedProxy) {
                     this.addProxyToConfig(convertedProxy);
                 }
@@ -361,7 +388,11 @@ export class BaseConfigBuilder {
 
         // Merge user-defined proxy-groups after system groups are created
         if (this.pendingUserProxyGroups && this.pendingUserProxyGroups.length > 0) {
-            this.mergeUserProxyGroups(this.pendingUserProxyGroups);
+            this.mergeUserProxyGroups(this.pendingUserProxyGroups.map(group =>
+                this.nodeNames.size && Array.isArray(group?.proxies)
+                    ? { ...group, proxies: group.proxies.map(name => this.getPresentedNodeName(name)) }
+                    : group
+            ));
         }
         this.orderSelectorGroups();
     }

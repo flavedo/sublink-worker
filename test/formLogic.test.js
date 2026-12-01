@@ -84,12 +84,16 @@ describe('local subscriptions', () => {
     const work = 'different subscription + config';
 
     form.input = home;
+    form.filterNotices = true;
+    form.noticeKeywords = '推广入口';
     await form.submitForm();
     form.customShortCode = 'home';
     await form.saveLocalSubscription();
     expect(form.displayedLinks.clash).toBe(origin + '/c/home');
 
     form.input = work;
+    form.filterNotices = false;
+    form.compactNames = true;
     await form.submitForm();
     form.customShortCode = 'work';
     await form.saveLocalSubscription();
@@ -101,9 +105,15 @@ describe('local subscriptions', () => {
     expect(reloaded.savedSubscriptionKeys).toEqual(['home', 'work']);
     reloaded.loadLocalSubscription('home');
     expect(reloaded.input).toBe(home);
+    expect(reloaded.filterNotices).toBe(true);
+    expect(reloaded.noticeKeywords).toBe('推广入口');
+    expect(reloaded.compactNames).toBe(false);
     expect(reloaded.displayedLinks.surge).toBe(origin + '/s/home');
     reloaded.loadLocalSubscription('work');
     expect(reloaded.input).toBe(work);
+    expect(reloaded.filterNotices).toBe(false);
+    expect(reloaded.noticeKeywords).toBe('');
+    expect(reloaded.compactNames).toBe(true);
     expect(reloaded.localSubscriptionStatus).toBe(messages.localSubscriptionShortLinkPending);
     expect(fetchShortLink).toHaveBeenCalledTimes(2);
     await reloaded.saveLocalSubscription();
@@ -113,5 +123,6 @@ describe('local subscriptions', () => {
     const retry = new URL(fetchShortLink.mock.calls[2][0], origin);
     expect(retry.searchParams.get('shortCode')).toBe('work');
     expect(new URL(retry.searchParams.get('url')).searchParams.get('config')).toBe(work);
+    expect(new URL(retry.searchParams.get('url')).searchParams.get('compact_names')).toBe('true');
   });
 });
