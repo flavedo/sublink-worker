@@ -163,7 +163,10 @@ export const Form = ({ t }) => {
     <div class="sublink-workspace" x-data="formData()" {...{'x-on:storage.window': 'refreshLocalSubscriptions()'}}>
       <Navbar t={t} />
       <main class="shell">
-        <div class="page-heading"><h1>{t('conversionTitle')}</h1></div>
+        <div class="page-heading">
+          <h1>{t('conversionTitle')}</h1>
+          <p>{t('conversionDescription')}</p>
+        </div>
         <InputPanel t={t} />
         <div class="workspace-controls">
           <SavedSubscriptions t={t} />

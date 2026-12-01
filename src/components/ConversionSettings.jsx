@@ -40,7 +40,7 @@ const NodeChoices = ({ t, model, enabled }) => (
           <button type="button" class="action outline" x-on:click="loadNodes()">{t('refresh')}</button>
         </div>
         <div x-show="nodesStatus === 'ready' && nodes.length">
-          <div class="node-toolbar pinned-node-toolbar">
+          <div class="node-toolbar node-selection-toolbar">
             <span class="fine count" x-text={`'已选 ' + ${model}.length + ' / ' + nodes.length`}></span>
             <div class="inline-actions">
               <button type="button" class="action quiet" x-on:click={`${model} = [...nodes]; invalidateResults()`}>{t('selectAll')}</button>
@@ -49,7 +49,7 @@ const NodeChoices = ({ t, model, enabled }) => (
           </div>
           <div class="node-grid">
             <template x-for="node in nodes" x-bind:key="node">
-              <label>
+              <label class="node-option" x-bind:class={`{ selected: ${model}.includes(node) }`}>
                 <input type="checkbox" x-bind:value="node" x-model={model} />
                 <span x-text="nodeLabel(node)" x-bind:title="node"></span>
               </label>
@@ -180,7 +180,7 @@ const ResidentialSettings = ({ t }) => (
         </select>
       </label>
       <div x-show="residentialMode === 'manual'" class="residential-choices">
-        <div class="node-toolbar pinned-node-toolbar">
+        <div class="node-toolbar node-selection-toolbar">
           <h3>{t('residentialNodesTitle')}</h3>
           <span class="fine count" x-text="'已选 ' + selectedResidentialIps.length + ' / ' + residentialNodes.length"></span>
           <div class="inline-actions">
@@ -194,7 +194,7 @@ const ResidentialSettings = ({ t }) => (
         <p class="fine" x-show="!loadingResidentialNodes && !residentialNodes.length">{t('noResidentialNodesFound')}</p>
         <div x-show="!loadingResidentialNodes && residentialNodes.length" class="node-grid">
           <template x-for="node in residentialNodes" x-bind:key="node.id || node.ip + ':' + node.port">
-            <label>
+            <label class="node-option" x-bind:class={`{ selected: selectedResidentialIps.includes(node.id || node.ip + ':' + node.port) }`}>
               <input type="checkbox" x-bind:value="node.id || node.ip + ':' + node.port" x-model="selectedResidentialIps" />
               <span>
                 <strong x-text="(node.flag || '') + ' ' + node.ip"></strong>
