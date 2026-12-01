@@ -205,6 +205,45 @@ describe('Node Selection (Auto Select vs Manual Select)', () => {
     });
 
     describe('HTTP Endpoints manualNodes query param', () => {
+        it('keeps the priority selection independent across generated formats', async () => {
+            const app = createTestApp();
+            const params = new URLSearchParams({
+                config: SAMPLE_NODES,
+                selectedRules: 'minimal',
+                selectNodes: 'Node-A',
+                manualNodes: 'Node-B',
+                include_priority_select: 'true',
+                priorityNodes: '["Node-C"]'
+            });
+            const [clash, singbox, surge, subconverter] = await Promise.all(
+                ['clash', 'singbox', 'surge', 'subconverter'].map(format =>
+                    app.request(`http://localhost/${format}?${params}`)
+                )
+            );
+            const clashGroups = yaml.load(await clash.text())['proxy-groups'];
+            expect(clashGroups.find(group => group.name === '⭐ 优先选择').proxies).toEqual(['Node-C', 'DIRECT', 'REJECT']);
+            expect(clashGroups.find(group => group.name === '🚀 手动选择').proxies.filter(name => name.startsWith('Node-'))).toEqual(['Node-B']);
+            expect(clashGroups.find(group => group.type === 'url-test').proxies).toEqual(['Node-A']);
+            const singboxConfig = await singbox.json();
+            expect(singboxConfig.outbounds.find(group => group.tag === '⭐ 优先选择').outbounds).toEqual(['Node-C', 'DIRECT', 'REJECT']);
+            expect(await surge.text()).toContain('⭐ 优先选择 = select, Node-C, DIRECT, REJECT');
+            expect(await subconverter.text()).toContain('custom_proxy_group=⭐ 优先选择`select`^(Node\\-C)$`[]DIRECT');
+
+            params.set('priorityNodes', '[]');
+            const empty = yaml.load(await (await app.request(`http://localhost/clash?${params}`)).text());
+            expect(empty['proxy-groups'].find(group => group.name === '⭐ 优先选择').proxies).toEqual(['DIRECT', 'REJECT']);
+
+            params.set('priorityNodes', 'null');
+            const all = yaml.load(await (await app.request(`http://localhost/clash?${params}`)).text());
+            expect(all['proxy-groups'].find(group => group.name === '⭐ 优先选择').proxies).toEqual(['Node-A', 'Node-B', 'Node-C', 'DIRECT', 'REJECT']);
+
+            const alias = SAMPLE_NODES.trim().split('\n')[0].replace('#Node-A', '#Node-Alias');
+            params.set('config', SAMPLE_NODES + alias);
+            params.set('priorityNodes', '["Node-Alias"]');
+            const deduplicated = yaml.load(await (await app.request(`http://localhost/clash?${params}`)).text());
+            expect(deduplicated['proxy-groups'].find(group => group.name === '⭐ 优先选择').proxies).toEqual(['Node-A', 'DIRECT', 'REJECT']);
+        });
+
         it('GET /clash supports manualNodes param', async () => {
             const app = createTestApp();
             const configParam = encodeURIComponent(SAMPLE_NODES);

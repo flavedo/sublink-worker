@@ -25,7 +25,7 @@ function resolveGroupName(rule, t) {
 /**
  * Generate subconverter external config (INI format)
  */
-export function generateSubconverterConfig({ selectedRules = [], customRules = [], lang = 'zh-CN', includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [] } = {}) {
+export function generateSubconverterConfig({ selectedRules = [], customRules = [], lang = 'zh-CN', includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [], priorityNodes } = {}) {
 	const t = createTranslator(lang);
 	const rules = generateRules(selectedRules, customRules);
 
@@ -126,7 +126,14 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 	}
 
 	if (includePrioritySelect) {
-		lines.push(`custom_proxy_group=${prioritySelectName}\`select\`${manualRegex}\`[]DIRECT`);
+		const matchers = [];
+		if (!Array.isArray(priorityNodes)) {
+			matchers.push(priorityNodes === null ? '.*' : manualRegex);
+		} else if (priorityNodes.length > 0) {
+			const escapedNames = priorityNodes.map(name => escapeRegex(name).replaceAll('`', '\\x60'));
+			matchers.push(`^(${escapedNames.join('|')})$`);
+		}
+		lines.push([`custom_proxy_group=${prioritySelectName}`, 'select', ...matchers, '[]DIRECT'].join('`'));
 	}
 
 	const processedGroups = new Set([nodeSelectName]);

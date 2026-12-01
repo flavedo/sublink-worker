@@ -30,10 +30,13 @@ describe('formLogic toString fix', () => {
     const result = fn(fakeWindow);
     const data = result.formData();
     expect(typeof data.submitForm).toBe('function');
-    expect(typeof data.toggleAccordion).toBe('function');
-    expect(data.showAdvanced).toBe(false);
-    expect(data.autoNodesOpen).toBe(false);
-    expect(data.manualNodesOpen).toBe(false);
+    expect(data.screen).toBe('convert');
+    expect(data.settingsTab).toBe('nodes');
+    expect(data.sourceLineCount).toBe(0);
+    data.input = 'first source\n\nsecond source\n  ';
+    expect(data.sourceLineCount).toBe(2);
+    expect(data.filterNotices).toBe(true);
+    expect(data.compactNames).toBe(true);
   });
 });
 
@@ -84,16 +87,24 @@ describe('local subscriptions', () => {
     const work = 'different subscription + config';
 
     form.input = home;
-    form.filterNotices = true;
-    form.noticeKeywords = '推广入口';
+    form.nodes = ['Node A', 'Node B, backup'];
+    form.includePrioritySelect = true;
+    form.checkedPriorityNodes = ['Node B, backup'];
     await form.submitForm();
+    const homeQuery = new URL(form.generatedLinks.clash).searchParams;
+    expect(homeQuery.get('filter_notices')).toBe('true');
+    expect(homeQuery.get('compact_names')).toBe('true');
+    expect(homeQuery.has('notice_keywords')).toBe(false);
+    expect(JSON.parse(homeQuery.get('priorityNodes'))).toEqual(['Node B, backup']);
+    expect(new URL(form.getSubconverterUrl()).searchParams.get('priorityNodes')).toBe(homeQuery.get('priorityNodes'));
     form.customShortCode = 'home';
     await form.saveLocalSubscription();
     expect(form.displayedLinks.clash).toBe(origin + '/c/home');
 
     form.input = work;
     form.filterNotices = false;
-    form.compactNames = true;
+    form.compactNames = false;
+    form.includePrioritySelect = false;
     await form.submitForm();
     form.customShortCode = 'work';
     await form.saveLocalSubscription();
@@ -106,14 +117,15 @@ describe('local subscriptions', () => {
     reloaded.loadLocalSubscription('home');
     expect(reloaded.input).toBe(home);
     expect(reloaded.filterNotices).toBe(true);
-    expect(reloaded.noticeKeywords).toBe('推广入口');
-    expect(reloaded.compactNames).toBe(false);
+    expect(reloaded.compactNames).toBe(true);
+    expect(reloaded.includePrioritySelect).toBe(true);
+    expect(reloaded.checkedPriorityNodes).toEqual(['Node B, backup']);
     expect(reloaded.displayedLinks.surge).toBe(origin + '/s/home');
     reloaded.loadLocalSubscription('work');
     expect(reloaded.input).toBe(work);
     expect(reloaded.filterNotices).toBe(false);
-    expect(reloaded.noticeKeywords).toBe('');
-    expect(reloaded.compactNames).toBe(true);
+    expect(reloaded.compactNames).toBe(false);
+    expect(reloaded.includePrioritySelect).toBe(false);
     expect(reloaded.localSubscriptionStatus).toBe(messages.localSubscriptionShortLinkPending);
     expect(fetchShortLink).toHaveBeenCalledTimes(2);
     await reloaded.saveLocalSubscription();
@@ -123,6 +135,6 @@ describe('local subscriptions', () => {
     const retry = new URL(fetchShortLink.mock.calls[2][0], origin);
     expect(retry.searchParams.get('shortCode')).toBe('work');
     expect(new URL(retry.searchParams.get('url')).searchParams.get('config')).toBe(work);
-    expect(new URL(retry.searchParams.get('url')).searchParams.get('compact_names')).toBe('true');
+    expect(new URL(retry.searchParams.get('url')).searchParams.has('compact_names')).toBe(false);
   });
 });

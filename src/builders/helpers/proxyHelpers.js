@@ -24,9 +24,9 @@ export function addProxyWithDedup(collection, proxy, { getName = defaultGetName,
 
     let candidate = proxy;
     const targetName = getName(candidate) || '';
-    const hasIdentical = collection.some(item => isSame(item, candidate));
-    if (hasIdentical) {
-        return;
+    const identicalIndex = collection.findIndex(item => isSame(item, candidate));
+    if (identicalIndex >= 0) {
+        return getName(collection[identicalIndex]);
     }
 
     const names = collection.map(item => getName(item) || '');
@@ -41,4 +41,5 @@ export function addProxyWithDedup(collection, proxy, { getName = defaultGetName,
     }
 
     collection.push(candidate);
+    return getName(candidate);
 }

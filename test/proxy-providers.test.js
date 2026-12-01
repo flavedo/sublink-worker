@@ -78,6 +78,18 @@ describe('Auto Proxy Providers Detection', () => {
             expect(nodeSelect.use).toContain('_auto_provider_1');
         });
 
+        it('limits priority choices from a compatible remote subscription', async () => {
+            const url = 'https://example.com/clash-sub';
+            fetchSubscriptionWithFormat.mockResolvedValue({ content: mockClashYaml, format: 'clash', url });
+            const builder = new ClashConfigBuilder(url, [], [], null, 'zh-CN', 'test-agent', false,
+                undefined, undefined, true, false, true, [], [], null, { priorityNodes: ['JP-Node'] });
+            const config = yaml.load(await builder.build());
+            const priority = config['proxy-groups'].find(group => group.name === '⭐ 优先选择');
+            expect(priority.proxies).toEqual(['JP-Node', 'DIRECT', 'REJECT']);
+            expect(priority.use).toBeUndefined();
+            expect(config.proxies.map(proxy => proxy.name)).toEqual(['HK-Node', 'JP-Node']);
+        });
+
         it('should parse and convert Sing-Box URL (incompatible format)', async () => {
             // Mock fetchSubscriptionWithFormat to return Sing-Box format
             fetchSubscriptionWithFormat.mockResolvedValue({

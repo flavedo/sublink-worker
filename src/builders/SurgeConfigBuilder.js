@@ -133,7 +133,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
 
     addProxyToConfig(proxy) {
         this.config.proxies = this.config.proxies || [];
-        addProxyWithDedup(this.config.proxies, proxy, {
+        return addProxyWithDedup(this.config.proxies, proxy, {
             exactName: this.nodeOptions.compactNames,
             getName: (item) => this.getProxyName(item),
             setName: (value, name) => {
@@ -266,18 +266,23 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
 
     buildPrioritySelectOptions(proxyList = []) {
         return buildPrioritySelectMembers({
-            proxyList: this.filterManualNodes(proxyList),
+            proxyList: this.filterPriorityNodes(proxyList),
             translator: this.t
         });
     }
 
     addPrioritySelectGroup(proxyList) {
         if (!this.includePrioritySelect) return;
+        this.config['proxy-groups'] ||= [];
+        const name = this.t('outboundNames.Priority Select');
+        const existing = this.config['proxy-groups'].findIndex(group => (
+            typeof group === 'string' ? this.getProxyName(group) : group?.name
+        )?.trim() === name);
+        if (existing >= 0 && !this.hasPriorityNodeFilter) return;
         const options = this.buildPrioritySelectOptions(proxyList);
-        if (this.hasProxyGroup(this.t('outboundNames.Priority Select'))) return;
-        this.config['proxy-groups'].push(
-            this.createProxyGroup(this.t('outboundNames.Priority Select'), 'select', options)
-        );
+        const group = this.createProxyGroup(name, 'select', options);
+        if (existing >= 0) this.config['proxy-groups'][existing] = group;
+        else this.config['proxy-groups'].push(group);
     }
 
     addNodeSelectGroup(proxyList) {

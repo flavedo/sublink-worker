@@ -300,7 +300,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
 
     addProxyToConfig(proxy) {
         this.config.proxies = this.config.proxies || [];
-        addProxyWithDedup(this.config.proxies, proxy, {
+        return addProxyWithDedup(this.config.proxies, proxy, {
             exactName: this.nodeOptions.compactNames,
             getName: (item) => item?.name,
             setName: (item, name) => {
@@ -440,12 +440,13 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         if (!this.includePrioritySelect) return;
         this.config['proxy-groups'] = this.config['proxy-groups'] || [];
         const priorityName = this.t('outboundNames.Priority Select');
-        if (this.hasProxyGroup(priorityName)) return;
+        const existing = findGroupIndexByName(this.config['proxy-groups'], priorityName);
+        if (existing >= 0 && !this.hasPriorityNodeFilter) return;
         const resSet = new Set(this.residentialProxyNames || []);
         const cleanList = proxyList.filter(name => !resSet.has(name));
 
         const list = buildPrioritySelectMembers({
-            proxyList: this.filterManualNodes(cleanList),
+            proxyList: this.filterPriorityNodes(cleanList),
             translator: this.t
         });
 
@@ -456,11 +457,12 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         };
 
         const providerNames = this.getAllProviderNames();
-        if (providerNames.length > 0) {
+        if (!this.hasPriorityNodeFilter && providerNames.length > 0) {
             group.use = providerNames;
         }
 
-        this.config['proxy-groups'].push(group);
+        if (existing >= 0) this.config['proxy-groups'][existing] = group;
+        else this.config['proxy-groups'].push(group);
     }
 
     addNodeSelectGroup(proxyList) {

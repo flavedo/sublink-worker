@@ -3,6 +3,7 @@ import { getCompactNodeNames, keepSubscriptionNode } from '../parsers/nodePresen
 import { deepCopy, tryDecodeSubscriptionLines, decodeBase64 } from '../utils.js';
 import { createTranslator } from '../i18n/index.js';
 import { generateRules, getOutbounds, PREDEFINED_RULE_SETS } from '../config/index.js';
+import { isSameGroupName } from './helpers/groupNameUtils.js';
 
 export class BaseConfigBuilder {
     constructor(inputString, baseConfig, lang, userAgent, includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [], nodeOptions = {}) {
@@ -19,6 +20,7 @@ export class BaseConfigBuilder {
         this.manualNodes = manualNodes;
         this.nodeOptions = nodeOptions;
         this.nodeNames = new Map();
+        this.priorityNodeNames = new Map();
         this.providerUrls = [];  // URLs to use as providers (auto-sync)
     }
 
@@ -40,7 +42,8 @@ export class BaseConfigBuilder {
 
         // Import the content parser for direct input parsing
         const { parseSubscriptionContent } = await import('../parsers/subscription/subscriptionContentParser.js');
-        const customizeNodes = this.nodeOptions.filterNotices || this.nodeOptions.compactNames;
+        const customizeNodes = this.nodeOptions.filterNotices || this.nodeOptions.compactNames ||
+            (this.hasPriorityNodeFilter && this.nodeOptions.priorityNodes.length > 0);
         const parseOptions = {
             preserveClashProxies: customizeNodes && (this.nodeOptions.preview || this.isCompatibleProviderFormat('clash'))
         };
@@ -321,6 +324,20 @@ export class BaseConfigBuilder {
         return proxyList.filter(name => selected.has(name));
     }
 
+    get hasPriorityNodeFilter() {
+        return this.includePrioritySelect && Array.isArray(this.nodeOptions.priorityNodes);
+    }
+
+    filterPriorityNodes(proxyList) {
+        if (!this.hasPriorityNodeFilter) {
+            return this.nodeOptions.priorityNodes === null ? proxyList : this.filterManualNodes(proxyList);
+        }
+        const selected = new Set(this.nodeOptions.priorityNodes.flatMap(name =>
+            this.priorityNodeNames.get(name) ?? this.priorityNodeNames.get(name.trim()) ?? [name]
+        ));
+        return proxyList.filter(name => selected.has(name));
+    }
+
     getProxies() {
         throw new Error('getProxies must be implemented in child class');
     }
@@ -369,7 +386,12 @@ export class BaseConfigBuilder {
                 const proxy = tag === item.tag && detour === item.detour ? item : { ...item, tag, detour };
                 const convertedProxy = this.convertProxy(proxy);
                 if (convertedProxy) {
-                    this.addProxyToConfig(convertedProxy);
+                    const retainedName = this.addProxyToConfig(convertedProxy);
+                    if (this.hasPriorityNodeFilter && retainedName) {
+                        const names = this.priorityNodeNames.get(item.tag) ?? [];
+                        names.push(retainedName);
+                        this.priorityNodeNames.set(item.tag, names);
+                    }
                 }
             }
         });
@@ -388,11 +410,13 @@ export class BaseConfigBuilder {
 
         // Merge user-defined proxy-groups after system groups are created
         if (this.pendingUserProxyGroups && this.pendingUserProxyGroups.length > 0) {
-            this.mergeUserProxyGroups(this.pendingUserProxyGroups.map(group =>
-                this.nodeNames.size && Array.isArray(group?.proxies)
+            const priorityName = this.t('outboundNames.Priority Select');
+            this.mergeUserProxyGroups(this.pendingUserProxyGroups
+                .filter(group => !this.hasPriorityNodeFilter || !isSameGroupName(group?.name, priorityName))
+                .map(group => this.nodeNames.size && Array.isArray(group?.proxies)
                     ? { ...group, proxies: group.proxies.map(name => this.getPresentedNodeName(name)) }
                     : group
-            ));
+                ));
         }
         this.orderSelectorGroups();
     }

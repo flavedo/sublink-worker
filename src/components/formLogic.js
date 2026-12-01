@@ -81,12 +81,24 @@ export const formLogicFn = (localSubscriptions) => {
 
         return {
             input: '',
-            showAdvanced: false,
-            // Accordion states for each section (二级手风琴状态)
-            accordionSections: {
-                rules: true,        // 规则选择 - 默认展开
-                general: false,     // 通用设置
-                ua: false          // User Agent
+            screen: 'convert',
+            settingsTab: 'nodes',
+            nodeGroup: 'auto',
+            revealedFormat: null,
+            copiedFormat: null,
+            copyTimer: null,
+            copyFeedback: '',
+            pasteFeedback: '',
+            get sourceLineCount() {
+                return this.input.split('\n').filter(line => line.trim()).length;
+            },
+            get settingsSummary() {
+                const messages = window.APP_TRANSLATIONS;
+                const enabled = [
+                    this.compactNames && messages.compactNodeNames,
+                    this.filterNotices && messages.filterNoticeNodes
+                ].filter(Boolean);
+                return enabled.length ? enabled.join('、') + messages.settingsEnabled : messages.settingsSummary;
             },
             selectedRules: [],
             selectedPredefinedRule: 'compact',
@@ -101,8 +113,6 @@ export const formLogicFn = (localSubscriptions) => {
             configEditor: '',
             savingConfig: false,
             currentConfigId: '',
-            saveConfigText: '',
-            savingConfigText: '',
             configContentRequiredText: '',
             configSaveFailedText: '',
             configValidationState: '',
@@ -123,17 +133,22 @@ export const formLogicFn = (localSubscriptions) => {
             customShortCode: '',
             parsingUrl: false,
             parseDebounceTimer: null,
-            autoNodesOpen: false,
-            manualNodesOpen: false,
+            nodesStatus: 'idle',
             nodes: [],
             nodeLabels: {},
             nodesQuery: '',
             pendingNodeSelection: null,
-            filterNotices: false,
-            compactNames: false,
-            noticeKeywords: '',
+            filterNotices: true,
+            compactNames: true,
             checkedNodes: [],
             checkedManualNodes: [],
+            priorityNodes: null,
+            get checkedPriorityNodes() {
+                return this.priorityNodes ?? this.nodes;
+            },
+            set checkedPriorityNodes(nodes) {
+                this.priorityNodes = nodes.length > 0 && nodes.length === this.nodes.length ? null : nodes;
+            },
             nodesTimer: null,
             // Residential Proxy state
             enableResidential: false,
@@ -155,17 +170,15 @@ export const formLogicFn = (localSubscriptions) => {
                 if (window.APP_TRANSLATIONS) {
                     this.processingText = window.APP_TRANSLATIONS.processing;
                     this.convertText = window.APP_TRANSLATIONS.convert;
-                    this.saveConfigText = window.APP_TRANSLATIONS.saveConfig;
-                    this.savingConfigText = window.APP_TRANSLATIONS.savingConfig;
                     this.configContentRequiredText = window.APP_TRANSLATIONS.configContentRequired;
                     this.configSaveFailedText = window.APP_TRANSLATIONS.configSaveFailed;
                 }
 
                 // Load saved data
                 this.input = localStorage.getItem('inputTextarea') || '';
-                this.showAdvanced = localStorage.getItem('advancedToggle') === 'true';
                 this.includeAutoSelect = localStorage.getItem('includeAutoSelect') !== 'false';
                 this.includePrioritySelect = localStorage.getItem('includePrioritySelect') === 'true';
+                this.priorityNodes = this.readPriorityNodes(localStorage.getItem('priorityNodesChecked'));
                 this.enableClashUI = localStorage.getItem('enableClashUI') === 'true';
                 this.externalController = localStorage.getItem('externalController') || '';
                 this.externalUiDownloadUrl = localStorage.getItem('externalUiDownloadUrl') || '';
@@ -176,8 +189,6 @@ export const formLogicFn = (localSubscriptions) => {
                 this.configType = localStorage.getItem('configType') || 'singbox';
                 this.customShortCode = localStorage.getItem('customShortCode') || '';
                 this.refreshLocalSubscriptions();
-                this.autoNodesOpen = localStorage.getItem('autoNodesOpen') === 'true';
-                this.manualNodesOpen = localStorage.getItem('manualNodesOpen') === 'true';
 
                 // Load residential proxy preferences
                 this.enableResidential = localStorage.getItem('enableResidential') === 'true';
@@ -211,44 +222,32 @@ export const formLogicFn = (localSubscriptions) => {
                 const initialUrlParams = new URLSearchParams(window.location.search);
                 this.currentConfigId = initialUrlParams.get('configId') || '';
 
-                // Load accordion states
-                const savedAccordion = localStorage.getItem('accordionSections');
-                if (savedAccordion) {
-                    try {
-                        this.accordionSections = JSON.parse(savedAccordion);
-                    } catch (e) {
-                        // If parsing fails, keep defaults
-                    }
-                }
-
-                // Initialize rules
                 this.applyPredefinedRule();
-
-                // Auto-resize the input textarea once initial value is loaded
-                this.$nextTick(() => this.autoResizeTextarea());
 
                 // Watchers to save state
                 this.$watch('input', val => {
                     localStorage.setItem('inputTextarea', val);
+                    this.pasteFeedback = '';
                     if (this.restoredSubscriptionInput !== val) {
+                        this.invalidateResults();
                         this.restoredSubscriptionInput = null;
                         this.pendingNodeSelection = null;
                         this.handleInputChange(val);
                     }
-                    this.$nextTick(() => this.autoResizeTextarea());
                     this.loadNodes();
                 });
                 this.$watch('filterNotices', () => this.loadNodes());
                 this.$watch('compactNames', () => this.loadNodes());
-                this.$watch('noticeKeywords', () => this.loadNodes());
-                this.$watch('showAdvanced', val => localStorage.setItem('advancedToggle', val));
                 this.$watch('includeAutoSelect', val => localStorage.setItem('includeAutoSelect', val));
                 this.$watch('includePrioritySelect', val => localStorage.setItem('includePrioritySelect', val));
                 this.$watch('enableClashUI', val => localStorage.setItem('enableClashUI', val));
                 this.$watch('externalController', val => localStorage.setItem('externalController', val));
                 this.$watch('externalUiDownloadUrl', val => localStorage.setItem('externalUiDownloadUrl', val));
                 this.$watch('skipCertVerify', val => localStorage.setItem('skipCertVerify', val));
-                this.$watch('customUA', val => localStorage.setItem('userAgent', val));
+                this.$watch('customUA', val => {
+                    localStorage.setItem('userAgent', val);
+                    this.loadNodes();
+                });
                 this.$watch('configEditor', val => {
                     localStorage.setItem('configEditor', val);
                     this.resetConfigValidation();
@@ -258,9 +257,7 @@ export const formLogicFn = (localSubscriptions) => {
                     this.resetConfigValidation();
                 });
                 this.$watch('customShortCode', val => localStorage.setItem('customShortCode', val));
-                this.$watch('autoNodesOpen', val => localStorage.setItem('autoNodesOpen', val));
-                this.$watch('manualNodesOpen', val => localStorage.setItem('manualNodesOpen', val));
-                this.$watch('accordionSections', val => localStorage.setItem('accordionSections', JSON.stringify(val)), { deep: true });
+                this.$watch('priorityNodes', val => localStorage.setItem('priorityNodesChecked', JSON.stringify(val)), { deep: true });
                 // Remember the user's Auto Select node choices.
                 // All nodes selected (the default) clears the record; any other
                 // selection is persisted by node name and restored on next load.
@@ -284,18 +281,65 @@ export const formLogicFn = (localSubscriptions) => {
                 }, { deep: true });
             },
 
-            toggleAccordion(section) {
-                this.accordionSections[section] = !this.accordionSections[section];
+            navigate(screen) {
+                if (screen === this.screen) return;
+                this.screen = screen;
+                if (screen === 'saved') this.refreshLocalSubscriptions();
+                this.$nextTick(() => {
+                    this.$root.querySelector('[data-screen="' + screen + '"] h1')?.focus({ preventScroll: true });
+                    window.scrollTo({ top: 0 });
+                });
             },
 
-            // Auto-grow the input textarea up to a max height, then scroll
-            autoResizeTextarea() {
-                const el = this.$refs.inputTextarea;
-                if (!el) return;
-                const maxHeight = 320;
-                el.style.height = 'auto';
-                el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
-                el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+            invalidateResults() {
+                this.generatedLinks = null;
+                this.shortenedLinks = null;
+                this.showShortLinks = false;
+                this.localSubscriptionStatus = '';
+                this.revealedFormat = null;
+                this.copiedFormat = null;
+                this.copyFeedback = '';
+            },
+
+            async pasteInput() {
+                try {
+                    const text = await navigator.clipboard.readText();
+                    if (text) this.input = text;
+                    this.pasteFeedback = '';
+                } catch {
+                    this.pasteFeedback = window.APP_TRANSLATIONS.pasteFallback;
+                }
+                this.$refs.inputTextarea.focus();
+            },
+
+            isLinkVisible(format) {
+                return this.revealedFormat === format;
+            },
+
+            toggleLink(format) {
+                this.revealedFormat = this.isLinkVisible(format) ? null : format;
+            },
+
+            async copyLink(format) {
+                const link = this.displayedLinks?.[format];
+                if (!link) return;
+                clearTimeout(this.copyTimer);
+                this.copyFeedback = '';
+                try {
+                    await navigator.clipboard.writeText(link);
+                    this.copiedFormat = format;
+                    this.copyFeedback = window.APP_TRANSLATIONS.copied;
+                    this.copyTimer = setTimeout(() => this.copiedFormat = null, 1800);
+                } catch {
+                    this.copiedFormat = null;
+                    this.revealedFormat = format;
+                    this.copyFeedback = window.APP_TRANSLATIONS.copyFallback;
+                    this.$nextTick(() => {
+                        const field = this.$root.querySelector('#link-' + format);
+                        field.focus();
+                        field.select();
+                    });
+                }
             },
 
             // Fetch the node list parsed from the input source (debounced)
@@ -303,6 +347,7 @@ export const formLogicFn = (localSubscriptions) => {
                 const val = (this.input || '').trim();
                 clearTimeout(this.nodesTimer);
                 if (!val) {
+                    this.nodesStatus = 'idle';
                     this.nodesQuery = '';
                     this.nodes = [];
                     this.nodeLabels = {};
@@ -315,12 +360,14 @@ export const formLogicFn = (localSubscriptions) => {
                 this.appendNodeOptions(params);
                 const query = params.toString();
                 this.nodesQuery = query;
+                this.nodesStatus = 'loading';
                 this.nodesTimer = setTimeout(async () => {
                     try {
                         const response = await fetch(`/nodes?${query}`);
-                        if (!response.ok) return;
+                        if (!response.ok) throw new Error('Unable to load node preview');
                         const data = await response.json();
                         if (query !== this.nodesQuery) return;
+                        if (data.error) throw new Error(data.error);
                         const nodes = Array.isArray(data.nodes) ? data.nodes : [];
                         this.nodes = nodes;
                         this.nodeLabels = data.nodeLabels || {};
@@ -334,50 +381,60 @@ export const formLogicFn = (localSubscriptions) => {
                             ? this.matchCheckedNodes(nodes, restored.manual)
                             : this.getSavedCheckedNodes(nodes, 'manualNodesChecked');
                         this.checkedManualNodes = savedManualChecked ?? [...nodes];
-                    } catch (error) {
-                        console.warn('Failed to load nodes:', error);
+                        if (this.priorityNodes !== null && nodes.length) {
+                            this.priorityNodes = this.matchCheckedNodes(nodes, this.priorityNodes) ?? [];
+                        }
+                        this.nodesStatus = 'ready';
+                    } catch {
+                        if (query === this.nodesQuery) this.nodesStatus = 'error';
                     }
                 }, 800);
             },
 
             appendNodeOptions(params) {
-                if (this.filterNotices) {
-                    params.set('filter_notices', 'true');
-                    if (this.noticeKeywords.trim()) params.set('notice_keywords', this.noticeKeywords.trim());
-                }
+                if (this.filterNotices) params.set('filter_notices', 'true');
                 if (this.compactNames) params.set('compact_names', 'true');
+            },
+
+            readPriorityNodes(raw) {
+                try {
+                    const nodes = JSON.parse(raw);
+                    return Array.isArray(nodes) ? nodes.filter(name => typeof name === 'string') : null;
+                } catch {
+                    return null;
+                }
             },
 
             restoreNodeOptions(params) {
                 this.filterNotices = params.get('filter_notices') === 'true';
                 this.compactNames = params.get('compact_names') === 'true';
-                this.noticeKeywords = params.get('notice_keywords') || '';
                 const auto = (params.get('selectNodes') || params.get('autoSelectNodes') || '').split(',').filter(Boolean);
                 const manual = (params.get('manualNodes') || params.get('manualSelectNodes') ||
                     params.get('selectManualNodes') || '').split(',').filter(Boolean);
                 this.pendingNodeSelection = { auto, manual };
                 this.checkedNodes = auto;
                 this.checkedManualNodes = manual;
+                this.includePrioritySelect = params.get('include_priority_select') === 'true';
+                this.priorityNodes = params.has('priorityNodes')
+                    ? this.readPriorityNodes(params.get('priorityNodes'))
+                    : this.includePrioritySelect && manual.length ? manual : null;
             },
 
             nodeLabel(name) {
                 return Object.hasOwn(this.nodeLabels, name) ? this.nodeLabels[name] : name;
             },
 
-            checkAllNodes() {
-                this.checkedNodes = [...this.nodes];
+            appendPriorityNodeOptions(params) {
+                if (this.includePrioritySelect) {
+                    params.set('include_priority_select', 'true');
+                    params.set('priorityNodes', JSON.stringify(this.priorityNodes && [...this.priorityNodes].sort()));
+                }
             },
 
-            checkNoNodes() {
-                this.checkedNodes = [];
-            },
-
-            checkAllManualNodes() {
-                this.checkedManualNodes = [...this.nodes];
-            },
-
-            checkNoManualNodes() {
-                this.checkedManualNodes = [];
+            loadResidentialChoices() {
+                if (this.residentialMode === 'manual' && !this.residentialNodesFetched && !this.loadingResidentialNodes) {
+                    return this.fetchResidentialNodes();
+                }
             },
 
             async fetchResidentialNodes(force = false) {
@@ -515,9 +572,7 @@ export const formLogicFn = (localSubscriptions) => {
                     params.append('include_auto_select', 'false');
                 }
 
-                if (this.includePrioritySelect) {
-                    params.append('include_priority_select', 'true');
-                }
+                this.appendPriorityNodeOptions(params);
 
                 const selectNodes = this.getSelectNodesParam();
                 if (selectNodes) {
@@ -538,12 +593,15 @@ export const formLogicFn = (localSubscriptions) => {
                 return origin + '/subconverter' + (queryString ? '?' + queryString : '');
             },
 
-            copySubconverterUrl() {
-                const url = this.getSubconverterUrl();
-                navigator.clipboard.writeText(url).then(() => {
+            async copySubconverterUrl() {
+                try {
+                    await navigator.clipboard.writeText(this.getSubconverterUrl());
                     this.subconverterCopied = true;
                     setTimeout(() => this.subconverterCopied = false, 2000);
-                }).catch(() => {});
+                } catch {
+                    this.$refs.subconverterLink.focus();
+                    this.$refs.subconverterLink.select();
+                }
             },
 
             resetConfigValidation() {
@@ -592,6 +650,7 @@ export const formLogicFn = (localSubscriptions) => {
                     }
                     this.currentConfigId = configId;
                     this.updateConfigIdInUrl(configId);
+                    this.invalidateResults();
 
                     const successMessage = window.APP_TRANSLATIONS.saveConfigSuccess || 'Configuration saved successfully!';
                     alert(`${successMessage}\nID: ${configId}`);
@@ -645,6 +704,7 @@ export const formLogicFn = (localSubscriptions) => {
                     localStorage.removeItem('configEditor');
                     this.currentConfigId = '';
                     this.updateConfigIdInUrl(null);
+                    this.invalidateResults();
                 }
             },
 
@@ -652,16 +712,19 @@ export const formLogicFn = (localSubscriptions) => {
                 if (this.savingSubscription) return;
                 if (confirm(window.APP_TRANSLATIONS.confirmClearAll)) {
                     this.input = '';
-                    this.restoreNodeOptions(new URLSearchParams());
-                    this.generatedLinks = null;
-                    this.shortenedLinks = null;
-                    this.showShortLinks = false;
-                    this.localSubscriptionStatus = '';
+                    this.restoreNodeOptions(new URLSearchParams({
+                        filter_notices: String(this.filterNotices),
+                        compact_names: String(this.compactNames),
+                        include_priority_select: String(this.includePrioritySelect)
+                    }));
+                    this.invalidateResults();
                     this.customShortCode = '';
+                    this.$refs?.inputTextarea?.focus();
                     // Also clear from localStorage
                     localStorage.removeItem('customShortCode');
                     localStorage.removeItem('selectNodesChecked');
                     localStorage.removeItem('manualNodesChecked');
+                    localStorage.removeItem('priorityNodesChecked');
                 }
             },
 
@@ -676,11 +739,9 @@ export const formLogicFn = (localSubscriptions) => {
             },
 
             async submitForm() {
-                if (this.savingSubscription) return;
+                if (this.savingSubscription || !this.input.trim()) return;
                 this.loading = true;
-                this.shortenedLinks = null;
-                this.showShortLinks = false;
-                this.localSubscriptionStatus = '';
+                this.invalidateResults();
                 try {
                     // Construct URLs
                     const params = new URLSearchParams();
@@ -696,7 +757,7 @@ export const formLogicFn = (localSubscriptions) => {
                     if (manualNodes) params.append('manualNodes', manualNodes);
 
                     if (!this.includeAutoSelect) params.append('include_auto_select', 'false');
-                    if (this.includePrioritySelect) params.append('include_priority_select', 'true');
+                    this.appendPriorityNodeOptions(params);
                     if (this.enableClashUI) params.append('enable_clash_ui', 'true');
                     if (this.externalController) params.append('external_controller', this.externalController);
                     if (this.externalUiDownloadUrl) params.append('external_ui_download_url', this.externalUiDownloadUrl);
@@ -738,10 +799,8 @@ export const formLogicFn = (localSubscriptions) => {
 
                     // Scroll to results
                     setTimeout(() => {
-                        const resultsDiv = this.$refs.subscriptionResults;
-                        if (resultsDiv) {
-                            resultsDiv.scrollIntoView({ behavior: 'smooth' });
-                        }
+                        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+                        this.$refs.subscriptionResults?.scrollIntoView({ block: 'nearest', behavior });
                     }, 100);
 
                 } catch (error) {
@@ -779,6 +838,7 @@ export const formLogicFn = (localSubscriptions) => {
                     this.input = input;
                     this.loadNodes();
                     this.customShortCode = key;
+                    this.invalidateResults();
                     this.generatedLinks = buildLinks(record.queryString);
                     this.shortenedLinks = record.shortLinkReady ? buildLinks('', key) : null;
                     this.showShortLinks = record.shortLinkReady;
@@ -786,6 +846,7 @@ export const formLogicFn = (localSubscriptions) => {
                         ? ''
                         : window.APP_TRANSLATIONS.localSubscriptionShortLinkPending;
                     this.localSubscriptionListError = '';
+                    return true;
                 } catch {
                     this.localSubscriptionListError = window.APP_TRANSLATIONS.loadLocalSubscriptionFailed;
                 }
@@ -802,6 +863,10 @@ export const formLogicFn = (localSubscriptions) => {
                 }
             },
 
+            async saveSubscription() {
+                if (await this.saveLocalSubscription()) this.$refs.saveDialog.close();
+            },
+
             async saveLocalSubscription() {
                 if (!this.generatedLinks || this.savingSubscription) return;
                 const messages = window.APP_TRANSLATIONS;
@@ -809,9 +874,12 @@ export const formLogicFn = (localSubscriptions) => {
                 const { search: queryString, searchParams } = new URL(longLink);
                 const nodeOptions = new URLSearchParams();
                 this.appendNodeOptions(nodeOptions);
-                const nodeOptionsChanged = ['filter_notices', 'compact_names', 'notice_keywords']
+                this.appendPriorityNodeOptions(nodeOptions);
+                const nodeOptionsChanged = ['filter_notices', 'compact_names', 'include_priority_select']
                     .some(key => searchParams.get(key) !== nodeOptions.get(key));
-                if (searchParams.get('config') !== this.input || nodeOptionsChanged) {
+                const priorityNodesChanged = searchParams.has('priorityNodes') &&
+                    searchParams.get('priorityNodes') !== nodeOptions.get('priorityNodes');
+                if (searchParams.get('config') !== this.input || nodeOptionsChanged || priorityNodesChanged) {
                     this.localSubscriptionStatus = messages.staleLocalSubscriptionInput;
                     return;
                 }
@@ -852,6 +920,7 @@ export const formLogicFn = (localSubscriptions) => {
                         throw new Error('Local subscription changed during save');
                     }
                     this.localSubscriptionStatus = messages.localSubscriptionSaved;
+                    return true;
                 } catch {
                     this.localSubscriptionStatus = failureMessage;
                 } finally {
@@ -981,8 +1050,6 @@ export const formLogicFn = (localSubscriptions) => {
                 }
 
                 this.restoreNodeOptions(params);
-                if (this.checkedNodes.length) this.autoNodesOpen = true;
-                if (this.checkedManualNodes.length) this.manualNodesOpen = true;
                 this.loadNodes();
 
                 // Extract other parameters
@@ -1012,11 +1079,6 @@ export const formLogicFn = (localSubscriptions) => {
                     this.updateConfigIdInUrl(configId);
                 }
 
-                // Expand advanced options if any advanced settings are present
-                if (selectedRules || this.enableClashUI ||
-                    externalController || externalUiDownloadUrl || ua || configId) {
-                    this.showAdvanced = true;
-                }
             }
         }
     }

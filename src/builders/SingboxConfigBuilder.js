@@ -118,7 +118,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
 
     addProxyToConfig(proxy) {
         this.config.outbounds = this.config.outbounds || [];
-        addProxyWithDedup(this.config.outbounds, proxy, {
+        return addProxyWithDedup(this.config.outbounds, proxy, {
             exactName: this.nodeOptions.compactNames,
             getName: (item) => item?.tag,
             setName: (item, name) => {
@@ -162,9 +162,10 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         if (!this.includePrioritySelect) return;
         this.config.outbounds = this.config.outbounds || [];
         const tag = this.t('outboundNames.Priority Select');
-        if (this.hasOutboundTag(tag)) return;
+        const existing = this.config.outbounds.findIndex(outbound => normalizeGroupName(outbound?.tag) === normalizeGroupName(tag));
+        if (existing >= 0 && !this.hasPriorityNodeFilter) return;
         const members = buildPrioritySelectMembers({
-            proxyList: this.filterManualNodes(proxyList),
+            proxyList: this.filterPriorityNodes(proxyList),
             translator: this.t
         });
 
@@ -175,11 +176,12 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         };
 
         const providerTags = this.getAllProviderTags();
-        if (providerTags.length > 0) {
+        if (!this.hasPriorityNodeFilter && providerTags.length > 0) {
             group.providers = providerTags;
         }
 
-        this.config.outbounds.unshift(group);
+        if (existing >= 0) this.config.outbounds[existing] = group;
+        else this.config.outbounds.unshift(group);
     }
 
     addNodeSelectGroup(proxyList) {

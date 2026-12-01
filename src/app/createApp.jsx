@@ -2,9 +2,7 @@
 /** @jsxImportSource hono/jsx */
 import { Hono } from 'hono';
 import { Layout } from '../components/Layout.jsx';
-import { Navbar } from '../components/Navbar.jsx';
 import { Form } from '../components/Form.jsx';
-import { Footer } from '../components/Footer.jsx';
 import { UpdateChecker } from '../components/UpdateChecker.jsx';
 import { SingboxConfigBuilder } from '../builders/SingboxConfigBuilder.js';
 import { ClashConfigBuilder } from '../builders/ClashConfigBuilder.js';
@@ -44,19 +42,9 @@ export function createApp(bindings = {}) {
         const lang = resolveLanguage(c.get('lang'));
 
         return c.html(
-            <Layout title={t('pageTitle')} description={t('pageDescription')} keywords={t('pageKeywords')}>
-                <div class="flex flex-col min-h-screen">
-                    <Navbar />
-                    <main class="flex-1">
-                        <div class="container mx-auto px-4 py-8 pt-24">
-                            <div class="max-w-4xl mx-auto">
-                                <Form t={t} lang={lang} />
-                            </div>
-                        </div>
-                    </main>
-                    <Footer />
-                    <UpdateChecker />
-                </div>
+            <Layout title={t('pageTitle')} description={t('pageDescription')} keywords={t('pageKeywords')} lang={lang}>
+                <Form t={t} lang={lang} />
+                <UpdateChecker />
             </Layout>
         );
     });
@@ -318,7 +306,8 @@ export function createApp(bindings = {}) {
                 includeAutoSelect,
                 includePrioritySelect,
                 selectNodes,
-                manualNodes
+                manualNodes,
+                priorityNodes: parsePriorityNodes(c.req.query('priorityNodes'))
             });
 
             return c.text(config, 200, {
@@ -530,6 +519,12 @@ function parseSelectNodes(raw) {
     return raw.split(',').map(s => s.trim()).filter(Boolean);
 }
 
+function parsePriorityNodes(raw) {
+    if (raw === undefined) return undefined;
+    if (raw === 'null') return null;
+    return parseJsonArray(raw).filter(name => typeof name === 'string' && name.trim());
+}
+
 function parseBooleanFlag(value) {
     return value === 'true' || value === true;
 }
@@ -538,6 +533,7 @@ function parseNodeOptions(c) {
     return {
         filterNotices: parseBooleanFlag(c.req.query('filter_notices')),
         compactNames: parseBooleanFlag(c.req.query('compact_names')),
+        priorityNodes: parsePriorityNodes(c.req.query('priorityNodes')),
         noticeKeywords: (c.req.query('notice_keywords') || '').split('\n')
             .map(keyword => keyword.normalize('NFKC').trim().toLowerCase()).filter(Boolean),
     };
