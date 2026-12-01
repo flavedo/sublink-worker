@@ -4,10 +4,10 @@ export const workspaceStyles = `
     --surface: #f2f3ec;
     --editor: #fafaf5;
     --toolbar: #e3e8df;
-    --ink: #26332b;
-    --muted: #505e54;
-    --border: #9aa89b;
-    --divider: #cbd4ca;
+    --ink: #1f2c24;
+    --muted: #48584d;
+    --border: #8d9b8e;
+    --divider: #bfcabf;
     --control-border: #788a7d;
     --soft: #dce5db;
     --accent: #405c4a;
@@ -21,7 +21,7 @@ export const workspaceStyles = `
     background: var(--paper);
     color: var(--ink);
     color-scheme: light;
-    font: 14px/1.55 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font: 14px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   }
 
   .dark .sublink-app {
@@ -29,10 +29,10 @@ export const workspaceStyles = `
     --surface: #2d3831;
     --editor: #1d2521;
     --toolbar: #333e36;
-    --ink: #ecf0e8;
-    --muted: #b9c3b8;
-    --border: #58675e;
-    --divider: #414e46;
+    --ink: #f1f4ef;
+    --muted: #c6d0c5;
+    --border: #68796e;
+    --divider: #4d5e54;
     --control-border: #78897e;
     --soft: #3c4a41;
     --accent: #bacdb8;
@@ -60,7 +60,7 @@ export const workspaceStyles = `
   .sublink-app main { flex: 1; padding-block: 25px 34px; }
   .app-header { background: var(--surface); border-bottom: 1px solid var(--divider); }
 
-  .header-bar, .footer-bar, .panel-heading, .rail-heading {
+  .header-bar, .footer-bar, .panel-heading, .section-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -113,11 +113,12 @@ export const workspaceStyles = `
   .count { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sublink-app .inline-feedback:not(:empty) { margin-top: 8px; }
 
-  .workspace {
+  .workspace-summary {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(248px, 26vw, 430px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
     align-items: start;
     gap: clamp(20px, 3vw, 50px);
+    margin-top: 26px;
   }
 
   .source { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--editor); }
@@ -132,9 +133,9 @@ export const workspaceStyles = `
     background: var(--toolbar);
   }
 
-  .editor-toolbar h2 label, .rail-heading h2 { display: flex; align-items: center; gap: 8px; }
+  .editor-toolbar h2 label, .section-heading h2 { display: flex; align-items: center; gap: 8px; }
   .editor-toolbar h2 label { font-size: 14px; white-space: nowrap; }
-  .editor-toolbar h2 i, .rail-heading h2 i { color: var(--accent); }
+  .editor-toolbar h2 i, .section-heading h2 i { color: var(--accent); }
   .editor-actions { flex-wrap: nowrap; }
   .short-code { display: flex; min-width: 0; align-items: center; justify-content: end; gap: 8px; font-size: 13px; }
   .short-code span { flex: none; }
@@ -172,8 +173,11 @@ export const workspaceStyles = `
 
   .input-meta .action { min-height: 30px; }
   .editor-feedback { padding: 0 16px 10px; }
-  .workspace-rail { display: grid; min-width: 0; gap: 26px; }
-  .rail-heading { min-height: 38px; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+  .sublink-app .conversion-error { padding: 8px 16px; border-bottom: 1px solid var(--divider); }
+  .workspace-secondary { display: grid; min-width: 0; gap: 18px; }
+  .section-heading { min-height: 38px; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+  .section-heading h2 { font-size: 17px; }
+  .workspace-summary .fine { font-size: 13px; }
   :is(.format-list li, .saved-item) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -185,7 +189,7 @@ export const workspaceStyles = `
 
   .format-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; padding: 6px 4px; }
   :is(.format-name, .saved-item) code { overflow-wrap: anywhere; min-width: 0; }
-  .sublink-app .copy-action { color: var(--accent); font-size: 13px; }
+  .sublink-app .action.copy-action { color: var(--accent); }
   .format-list .link-field { grid-column: 1 / -1; width: 100%; margin-bottom: 8px; }
   .saved-item code { padding-inline: 4px; }
   .saved-item .inline-actions { flex-wrap: nowrap; }
@@ -332,7 +336,7 @@ export const workspaceStyles = `
   }
 
   @media (max-width: 720px) {
-    .workspace { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .workspace-summary { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .sublink-app main { padding-top: 19px; }
     .sublink-app .source-input { height: 430px; min-height: 360px; padding-inline: 11px; }
     .editor-toolbar, .input-meta { padding-inline: 10px; }

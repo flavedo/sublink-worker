@@ -110,6 +110,7 @@ export const formLogicFn = (localSubscriptions) => {
             pendingShortLink: null,
             savedSubscriptionKeys: [],
             localSubscriptionStatus: '',
+            conversionError: '',
             localSubscriptionListError: '',
             restoredSubscriptionInput: null,
             customShortCode: '',
@@ -278,6 +279,7 @@ export const formLogicFn = (localSubscriptions) => {
             invalidateResults() {
                 this.shortLinks = null;
                 this.localSubscriptionStatus = '';
+                this.conversionError = '';
                 this.revealedFormat = null;
                 this.copiedFormat = null;
                 this.copyFeedback = '';
@@ -732,9 +734,10 @@ export const formLogicFn = (localSubscriptions) => {
             async submitForm() {
                 if (this.savingSubscription || this.savingConfig || !this.input.trim()) return;
                 const messages = window.APP_TRANSLATIONS;
+                this.conversionError = '';
                 const customCode = this.customShortCode.trim();
                 if (customCode && !localSubscriptions.isValidKey(customCode)) {
-                    this.localSubscriptionStatus = messages.invalidLocalSubscriptionKey;
+                    this.conversionError = messages.invalidLocalSubscriptionKey;
                     this.$refs?.shortCode?.focus();
                     return;
                 }
@@ -753,12 +756,12 @@ export const formLogicFn = (localSubscriptions) => {
                     const needsConfirmation = previous && (previous.shortLinkReady || previous.queryString !== queryString);
                     if (needsConfirmation && !await this.confirmOverwrite(key)) return;
                     if (localSubscriptions.read(key)?.queryString !== previous?.queryString) {
-                        this.localSubscriptionStatus = messages.shortCodeConflict;
+                        this.conversionError = messages.shortCodeConflict;
                         return;
                     }
                     await this.createSubscriptionLink(key, queryString, previous, !customCode);
                 } catch {
-                    this.localSubscriptionStatus = messages.saveLocalSubscriptionFailed;
+                    this.conversionError = messages.saveLocalSubscriptionFailed;
                 } finally {
                     this.savingSubscription = false;
                 }
@@ -792,12 +795,12 @@ export const formLogicFn = (localSubscriptions) => {
                     });
                     if (response.status === 409) {
                         this.pendingShortLink = null;
-                        this.localSubscriptionStatus = messages.shortCodeConflict;
+                        this.conversionError = messages.shortCodeConflict;
                         return;
                     }
                     if (!response.ok || await response.text() !== key) throw new Error('Short link creation failed');
                 } catch {
-                    this.localSubscriptionStatus = messages.localSubscriptionShortLinkFailed;
+                    this.conversionError = messages.localSubscriptionShortLinkFailed;
                     if (!previous && !localSubscriptions.read(key)) {
                         localSubscriptions.save(key, { ...record, shortLinkReady: false });
                         this.refreshLocalSubscriptions();
@@ -821,9 +824,11 @@ export const formLogicFn = (localSubscriptions) => {
                 } catch {
                     this.localSubscriptionStatus = messages.localSubscriptionStatusFailed;
                 }
-                if (window.matchMedia?.('(max-width: 720px)').matches) {
-                    this.$nextTick(() => this.$refs.subscriptionResults?.scrollIntoView({ block: 'nearest' }));
-                }
+                this.$nextTick(() => {
+                    const results = this.$refs.subscriptionResults;
+                    results.focus({ preventScroll: true });
+                    results.scrollIntoView({ block: 'nearest' });
+                });
             },
 
             refreshLocalSubscriptions() {

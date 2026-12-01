@@ -31,7 +31,7 @@ const InputPanel = ({ t }) => (
       <label class="short-code" for="custom-short-code">
         <span>{t('localSubscriptionKey')}</span>
         <input id="custom-short-code" type="text" name="shortCode" x-ref="shortCode" x-model="customShortCode"
-          x-on:input="localSubscriptionStatus = ''" x-bind:readonly="savingSubscription"
+          x-on:input="conversionError = ''" x-bind:readonly="savingSubscription"
           placeholder={t('localSubscriptionKeyPlaceholder')} autocapitalize="none" spellcheck="false" autocomplete="off" />
       </label>
       <div class="inline-actions editor-actions">
@@ -44,6 +44,7 @@ const InputPanel = ({ t }) => (
         </button>
       </div>
     </div>
+    <p class="error-text conversion-error" role="alert" x-text="conversionError" x-show="conversionError" x-cloak></p>
     <textarea id="input" name="input" x-ref="inputTextarea" x-model="input" class="source-input"
       rows={30} wrap="off" spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
       x-bind:readonly="savingSubscription" placeholder={t('urlPlaceholder')} required></textarea>
@@ -60,8 +61,8 @@ const InputPanel = ({ t }) => (
 );
 
 const ResultPanel = ({ t }) => (
-  <section aria-labelledby="output-title" x-ref="subscriptionResults">
-    <div class="rail-heading">
+  <section aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1">
+    <div class="section-heading">
       <h2 id="output-title">{t('conversionResults')}</h2>
       <span class="fine" role="status" x-text="shortLinks ? $el.dataset.ready : $el.dataset.empty"
         data-ready={t('linksReady')} data-empty={t('emptyResults')}>{t('emptyResults')}</span>
@@ -74,7 +75,7 @@ const ResultPanel = ({ t }) => (
             <code class="fine" x-text={`shortLinkPath('${format}')`}></code>
           </div>
           <button class="action quiet copy-action" type="button" x-on:click={`copyLink('${format}')`}
-            aria-label={`复制 ${label} 短链`} disabled x-bind:disabled="!shortLinks || savingSubscription">
+            aria-label={`复制 ${label} 短链`} x-show="shortLinks" x-cloak x-bind:disabled="savingSubscription">
             <i class="fa-regular" x-bind:class={`copiedFormat === '${format}' ? 'fa-circle-check' : 'fa-copy'`} aria-hidden="true"></i>
             <span x-text={`copiedFormat === '${format}' ? '${t('copied')}' : '${t('copyLink')}'`}>{t('copyLink')}</span>
           </button>
@@ -91,7 +92,7 @@ const ResultPanel = ({ t }) => (
 
 const SavedSubscriptions = ({ t }) => (
   <section aria-labelledby="saved-title" class="local-subscriptions">
-    <div class="rail-heading">
+    <div class="section-heading">
       <h2 id="saved-title"><i class="fa-regular fa-bookmark" aria-hidden="true"></i>{t('localSubscriptions')}</h2>
       <span class="fine" x-text="savedSubscriptionKeys.length + ' 条'" x-cloak></span>
     </div>
@@ -144,13 +145,13 @@ export const Form = ({ t }) => {
       <Navbar t={t} />
       <main class="shell">
         <div class="page-heading"><h1>{t('conversionTitle')}</h1></div>
-        <div class="workspace">
-          <InputPanel t={t} />
-          <aside class="workspace-rail" aria-label={t('workspaceSidebar')}>
-            <ResultPanel t={t} />
+        <InputPanel t={t} />
+        <div class="workspace-summary">
+          <ResultPanel t={t} />
+          <div class="workspace-secondary">
             <SavedSubscriptions t={t} />
             <SettingsButton t={t} />
-          </aside>
+          </div>
         </div>
       </main>
       <Footer t={t} />

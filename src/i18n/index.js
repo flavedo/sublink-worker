@@ -56,7 +56,6 @@ export const translations = {
     settingsEnabled: '已开启',
     settingsSummary: '节点分组、分流规则和兼容设置',
     conversionResults: '订阅短链',
-    workspaceSidebar: '订阅短链、本地订阅和高级设置',
     linksReady: '已生成 4 条',
     emptyResults: '等待转换',
     copyLink: '复制',

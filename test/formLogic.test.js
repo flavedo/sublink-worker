@@ -81,7 +81,12 @@ describe('local subscriptions', () => {
       (${formLogicFn.toString()})(store);
       return window.formData();
     `);
-    const openForm = () => createForm(fakeWindow, storage, fetchShortLink, () => {});
+    const openForm = () => {
+      const form = createForm(fakeWindow, storage, fetchShortLink, () => {});
+      form.$nextTick = callback => callback();
+      form.$refs = { subscriptionResults: { focus: vi.fn(), scrollIntoView: vi.fn() } };
+      return form;
+    };
     const form = openForm();
     const home = 'first node\nsecond node';
     const work = 'different subscription + config';
@@ -98,6 +103,7 @@ describe('local subscriptions', () => {
     expect(homeQuery.has('notice_keywords')).toBe(false);
     expect(JSON.parse(homeQuery.get('priorityNodes'))).toEqual(['Node B, backup']);
     expect(form.shortLinks.clash).toBe(origin + '/c/home');
+    expect(form.$refs.subscriptionResults.scrollIntoView).toHaveBeenCalledOnce();
 
     form.input = work;
     form.filterNotices = false;
@@ -106,7 +112,7 @@ describe('local subscriptions', () => {
     form.customShortCode = 'work';
     form.invalidateResults();
     await form.submitForm();
-    expect(form.localSubscriptionStatus).toBe(messages.localSubscriptionShortLinkFailed);
+    expect(form.conversionError).toBe(messages.localSubscriptionShortLinkFailed);
     expect(form.shortLinks).toBeNull();
 
     const reloaded = openForm();
