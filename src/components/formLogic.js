@@ -76,6 +76,9 @@ export const formLogicFn = (localSubscriptions) => {
 
         return {
             input: '',
+            settingsOpen: false,
+            settingsPanel: 'nodes',
+            nodeGroup: 'checkedNodes',
             revealedFormat: null,
             copiedFormat: null,
             copyTimer: null,
@@ -83,14 +86,6 @@ export const formLogicFn = (localSubscriptions) => {
             pasteFeedback: '',
             get sourceLineCount() {
                 return this.input.split('\n').filter(line => line.trim()).length;
-            },
-            get settingsSummary() {
-                const messages = window.APP_TRANSLATIONS;
-                const enabled = [
-                    this.compactNames && messages.compactNodeNames,
-                    this.filterNotices && messages.filterNoticeNodes
-                ].filter(Boolean);
-                return enabled.length ? enabled.join('、') + messages.settingsEnabled : messages.settingsSummary;
             },
             selectedRules: [],
             selectedPredefinedRule: 'compact',
@@ -266,6 +261,18 @@ export const formLogicFn = (localSubscriptions) => {
                         localStorage.setItem('manualNodesChecked', JSON.stringify(val));
                     }
                 }, { deep: true });
+            },
+
+            openSettings() {
+                this.$refs.settingsDialog.showModal();
+                this.settingsOpen = true;
+                this.selectSettingsPanel(this.settingsPanel);
+            },
+
+            selectSettingsPanel(panel) {
+                this.settingsPanel = panel;
+                this.$refs.settingsContent.scrollTop = 0;
+                if (panel === 'residential' && this.enableResidential) this.loadResidentialChoices();
             },
 
             invalidateResults() {

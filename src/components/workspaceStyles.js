@@ -191,27 +191,61 @@ export const workspaceStyles = `
   .saved-item .inline-actions { flex-wrap: nowrap; }
   .saved-list { max-height: 280px; overflow-y: auto; }
 
-  .settings-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
-  .settings-section { border-bottom: 1px solid var(--divider); }
-  .settings-section > summary, .node-group > summary {
-    display: flex;
-    justify-content: space-between;
+  .sublink-app .settings-trigger {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 8px;
-    min-height: 53px;
-    padding: 8px 4px;
-    list-style: none;
+    gap: 10px;
+    min-height: 48px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    text-align: start;
+    font-weight: 680;
   }
 
-  .settings-section summary::-webkit-details-marker { display: none; }
-  .settings-section summary:hover { color: var(--accent); }
-  .settings-section > summary small { display: block; margin-top: 2px; }
-  :is(.settings-section, .node-group) > summary > i { color: var(--muted); font-size: 10px; }
-  :is(.settings-section, .node-group)[open] > summary > i { transform: rotate(180deg); }
-  .settings-body { padding: 0 4px 10px; }
-  .settings-section .node-group { padding-block: 0; margin-top: 0; }
-  .node-group > summary { min-height: 38px; }
-  .node-group > summary small { margin-inline-start: auto; white-space: nowrap; }
+  .settings-trigger i { color: var(--accent); }
+  .settings-trigger i:last-child { font-size: 11px; }
+  .settings-trigger:not(:disabled):hover { background: var(--soft); }
+  .settings-trigger:disabled { opacity: .52; cursor: default; }
+  .sublink-app:has(.settings-dialog[open]) { overflow: hidden; }
+
+  .sublink-app .settings-dialog {
+    width: min(1100px, calc(100% - 48px));
+    max-width: none;
+    height: min(820px, 86dvh);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .settings-layout { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+  .settings-header, .settings-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+  }
+
+  .settings-header { border-bottom: 1px solid var(--divider); }
+  .settings-header h2 { font-size: 19px; }
+  .settings-footer { justify-content: end; border-top: 1px solid var(--divider); }
+  .settings-footer .action { min-width: 88px; }
+  .settings-main { display: grid; grid-template-columns: 170px minmax(0, 1fr); min-height: 0; }
+  .settings-nav { padding: 12px 10px; border-inline-end: 1px solid var(--divider); }
+  .sublink-app .settings-nav .action { width: 100%; justify-content: start; margin-bottom: 4px; }
+  .settings-nav .action i { width: 16px; text-align: center; }
+  .settings-content { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 20px 20px; }
+  .settings-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
+  .node-group-nav { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 12px 6px; }
+  .sublink-app :is(.settings-nav, .node-group-nav) .action[aria-pressed="true"] {
+    background: var(--soft);
+    border-color: var(--border);
+    color: var(--ink);
+  }
+
+  .sublink-app .settings-content .disclosure > summary:hover { color: var(--accent); }
+  .settings-field-grid, .settings-content .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
   .option-line {
     display: flex;
     align-items: center;
@@ -251,8 +285,9 @@ export const workspaceStyles = `
   .option-line input[role="switch"]:checked::after { left: 17px; background: var(--on-button); }
   .node-choices, .residential-choices { margin-block: 10px; }
   .node-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+  .pinned-node-toolbar { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--divider); }
   .node-grid, .field-grid { display: grid; gap: 6px; }
-  .node-grid { max-height: 324px; overflow-y: auto; padding: 3px; }
+  .node-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); padding: 3px; }
   .node-grid label { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; overflow-wrap: anywhere; }
   .node-grid input { flex: none; margin: 0; accent-color: var(--accent); }
   .field { display: grid; gap: 6px; margin-top: 12px; font-weight: 650; min-width: 0; }
@@ -301,10 +336,21 @@ export const workspaceStyles = `
     .sublink-app main { padding-top: 19px; }
     .sublink-app .source-input { height: 430px; min-height: 360px; padding-inline: 11px; }
     .editor-toolbar, .input-meta { padding-inline: 10px; }
+    .sublink-app .settings-dialog { width: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+    .settings-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .settings-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--divider); }
+    .sublink-app .settings-nav .action { margin: 0; }
+    .settings-header, .settings-content, .settings-footer { padding-inline: 12px; }
+    .settings-footer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .node-group-nav .action { padding-inline: 6px; }
+  }
+
+  @media (max-width: 480px) {
+    .settings-field-grid, .settings-content .field-grid { grid-template-columns: minmax(0, 1fr); }
   }
 
   @media (pointer: coarse) {
-    .sublink-app .action, .node-group > summary { min-height: 44px; }
+    .sublink-app .action { min-height: 44px; }
     .sublink-app .action.square { width: 44px; }
     .sublink-app :is(.source-input, .short-code input, .field :is(input, textarea, select)) { font-size: 16px; }
   }

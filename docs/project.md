@@ -32,7 +32,8 @@
 
 - 解析、目标配置生成、服务与平台适配沿用现有职责，跨平台变更核对对应适配层。
 - package.json 定义脚本；仓库同时存在 npm/pnpm 锁文件，采用现有任务对应的工具，避免无关改写另一锁文件。
-- 转换结果可能包含节点和订阅信息；凭据、KV token 和真实订阅不写入规范。部署与 setup-kv 按任务授权执行。
+- 转换结果可能包含节点和订阅信息；凭据、KV token 和真实订阅不写入规范。初始化 KV 或修改绑定按任务授权执行。
+- 完成验证后推送 `origin/main`，由 [Deploy Worker](../.github/workflows/deploy.yml) 自动发布。交付时核对本次提交的工作流状态和线上结果。
 
 ## 成果与验收
 
@@ -46,12 +47,12 @@
 
 ## 验证方式
 
-以下命令从项目根目录执行，先准备原项目约定的依赖；本次规范迁移仅进行结构及入口验证。
+以下命令从项目根目录执行，先准备项目依赖。
 
 - `npm run test -- --run`：非 watch Vitest，Workers 测试池读取 wrangler.toml，需项目依赖。
 - `npm run build:node`：Node 构建，更新构建信息并生成 dist/node-server.cjs；按需执行。
 
-Vitest 配置使用 Workers pool；测试依赖可用环境。Node 构建可能改写 buildInfo.js，执行前后检查差异；本次只改规范，不发布或初始化 KV。
+Vitest 配置使用 Workers pool；测试依赖可用环境。Node 构建可能改写 `src/buildInfo.js`，执行前后检查差异。
 
 结构检查：`project-check .`；[项目配置](project.json) 是本方案的检查配置，检查不会执行其中登记的业务命令。
 

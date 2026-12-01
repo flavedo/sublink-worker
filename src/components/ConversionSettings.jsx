@@ -27,17 +27,11 @@ const Switch = ({ label, hint, model, onChange }) => (
   </label>
 );
 
-const NodeChoices = ({ t, title, model, enabled }) => (
-  <details class="disclosure node-group" x-data="{ groupOpen: false }" {...{'x-on:toggle.self': 'groupOpen = $el.open'}}>
-    <summary>
-      <span>{title}</span>
-      <small class="fine" x-text={enabled ? `${enabled} ? $el.dataset.on : $el.dataset.off` : undefined}
-        data-on={t('groupEnabled')} data-off={t('groupDisabled')}>{t('groupEnabled')}</small>
-      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-    </summary>
-    {enabled && <Switch label={t(enabled)} model={enabled} />}
-    <template x-if={enabled ? `groupOpen && ${enabled}` : 'groupOpen'}>
-      <div class="node-choices">
+const NodeChoices = ({ t, model, enabled }) => (
+  <template x-if={`settingsOpen && settingsPanel === 'nodes' && nodeGroup === '${model}'`}>
+    <div>
+      {enabled && <Switch label={t(enabled)} model={enabled} />}
+      <div class="node-choices" x-show={enabled}>
         <p x-show="!input.trim()" class="fine">{t('nodesRequireInput')}</p>
         <p x-show="nodesStatus === 'loading'" class="fine" role="status">{t('loadingNodes')}</p>
         <p x-show="input.trim() && nodesStatus === 'ready' && !nodes.length" class="fine">{t('noSourceNodes')}</p>
@@ -46,7 +40,7 @@ const NodeChoices = ({ t, title, model, enabled }) => (
           <button type="button" class="action outline" x-on:click="loadNodes()">{t('refresh')}</button>
         </div>
         <div x-show="nodesStatus === 'ready' && nodes.length">
-          <div class="node-toolbar">
+          <div class="node-toolbar pinned-node-toolbar">
             <span class="fine count" x-text={`'已选 ' + ${model}.length + ' / ' + nodes.length`}></span>
             <div class="inline-actions">
               <button type="button" class="action quiet" x-on:click={`${model} = [...nodes]; invalidateResults()`}>{t('selectAll')}</button>
@@ -63,33 +57,30 @@ const NodeChoices = ({ t, title, model, enabled }) => (
           </div>
         </div>
       </div>
-    </template>
-  </details>
-);
-
-const SettingsSection = ({ title, summary, binding, children }) => (
-  <details class="settings-section">
-    <summary>
-      <span><strong>{title}</strong><small class="fine" x-text={binding}>{summary}</small></span>
-      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-    </summary>
-    <div class="settings-body">{children}</div>
-  </details>
+    </div>
+  </template>
 );
 
 const NodeSettings = ({ t }) => (
-  <SettingsSection title={t('nodesAndDisplay')} summary={t('settingsSummary')} binding="settingsSummary">
-    <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
-    <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
+  <>
+    <div class="settings-field-grid">
+      <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
+      <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
+    </div>
+    <div class="node-group-nav" role="group" aria-label={t('nodeGroups')}>
+      {NODE_GROUPS.map(([label, model]) => (
+        <button key={model} class="action quiet" type="button" x-on:click={`nodeGroup = '${model}'`}
+          x-bind:aria-pressed={`String(nodeGroup === '${model}')`}>{t(label)}</button>
+      ))}
+    </div>
     {NODE_GROUPS.map(([label, model, enabled]) => (
-      <NodeChoices key={label} t={t} title={t(label)} model={model} enabled={enabled} />
+      <NodeChoices key={label} t={t} model={model} enabled={enabled} />
     ))}
-  </SettingsSection>
+  </>
 );
 
 const RuleSettings = ({ t }) => (
-  <SettingsSection title={t('routingRules')} summary={t('compact')}
-    binding="window.APP_TRANSLATIONS[selectedPredefinedRule]">
+  <>
     <label class="field">{t('rulePreset')}
       <select x-model="selectedPredefinedRule" x-on:change="applyPredefinedRule()">
         {['minimal', 'compact', 'balanced', 'comprehensive', 'custom'].map(preset => (
@@ -108,11 +99,11 @@ const RuleSettings = ({ t }) => (
         ))}
       </div>
     </details>
-  </SettingsSection>
+  </>
 );
 
 const CompatibilitySettings = ({ t }) => (
-  <SettingsSection title={t('compatibilitySettings')} summary={t('compatibilitySummary')}>
+  <>
     <Switch label={t('skipCertVerify')} hint={t('skipCertVerifyTip')} model="skipCertVerify" />
     <Switch label={t('enableClashUI')} model="enableClashUI" />
     <div x-show="enableClashUI" class="field-grid">
@@ -146,12 +137,11 @@ const CompatibilitySettings = ({ t }) => (
         <button type="button" class="action quiet danger" x-show="configEditor || currentConfigId" x-on:click="clearBaseConfig()" x-bind:disabled="savingConfig">{t('clearConfig')}</button>
       </div>
     </details>
-  </SettingsSection>
+  </>
 );
 
 const ResidentialSettings = ({ t }) => (
-  <SettingsSection title={t('residentialSettings')} summary={t('groupDisabled')}
-    binding={`enableResidential ? '${t('groupEnabled')}' : '${t('groupDisabled')}'`}>
+  <>
     <Switch label={t('enableResidential')} hint={t('residentialFormatHint')} model="enableResidential"
       onChange="if (enableResidential) loadResidentialChoices()" />
     <div x-show="enableResidential">
@@ -190,7 +180,7 @@ const ResidentialSettings = ({ t }) => (
         </select>
       </label>
       <div x-show="residentialMode === 'manual'" class="residential-choices">
-        <div class="node-toolbar">
+        <div class="node-toolbar pinned-node-toolbar">
           <h3>{t('residentialNodesTitle')}</h3>
           <span class="fine count" x-text="'已选 ' + selectedResidentialIps.length + ' / ' + residentialNodes.length"></span>
           <div class="inline-actions">
@@ -215,20 +205,59 @@ const ResidentialSettings = ({ t }) => (
         </div>
       </div>
     </div>
-  </SettingsSection>
+  </>
 );
 
-export const ConversionSettings = ({ t }) => (
-  <section class="advanced-settings" aria-labelledby="advanced-settings-title">
-    <div class="rail-heading">
-      <h2 id="advanced-settings-title"><i class="fa-solid fa-sliders" aria-hidden="true"></i>{t('conversionSettings')}</h2>
+const SETTINGS_PANELS = [
+  ['nodes', 'nodesAndDisplay', 'fa-list-check', NodeSettings],
+  ['rules', 'routingRules', 'fa-code-branch', RuleSettings],
+  ['compatibility', 'compatibilitySettings', 'fa-sliders', CompatibilitySettings],
+  ['residential', 'residentialSettings', 'fa-house', ResidentialSettings]
+];
+
+export const SettingsButton = ({ t }) => (
+  <button class="settings-trigger" type="button" aria-haspopup="dialog" aria-controls="settings-dialog"
+    x-on:click="openSettings()" x-bind:disabled="savingSubscription">
+    <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+    <span>{t('conversionSettings')}</span>
+    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+  </button>
+);
+
+export const SettingsDialog = ({ t }) => (
+  <dialog id="settings-dialog" class="settings-dialog" x-ref="settingsDialog" aria-labelledby="advanced-settings-title"
+    x-on:close="settingsOpen = false">
+    <div class="settings-layout">
+      <header class="settings-header">
+        <h2 id="advanced-settings-title">{t('conversionSettings')}</h2>
+        <button class="action square" type="button" x-on:click="$refs.settingsDialog.close()"
+          aria-label={t('close')} autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <div class="settings-main">
+        <nav class="settings-nav" aria-label={t('conversionSettings')}>
+          {SETTINGS_PANELS.map(([id, label, icon]) => (
+            <button key={id} id={`settings-nav-${id}`} class="action quiet" type="button"
+              aria-controls={`settings-panel-${id}`} x-on:click={`selectSettingsPanel('${id}')`}
+              x-bind:aria-pressed={`String(settingsPanel === '${id}')`}>
+              <i class={`fa-solid ${icon}`} aria-hidden="true"></i>{t(label)}
+            </button>
+          ))}
+        </nav>
+        <div class="settings-content" x-ref="settingsContent">
+          <fieldset class="settings-fields" aria-labelledby="advanced-settings-title"
+            x-bind:disabled="savingSubscription" x-on:change="invalidateResults()">
+            {SETTINGS_PANELS.map(([id, , , Panel]) => (
+              <section key={id} id={`settings-panel-${id}`} aria-labelledby={`settings-nav-${id}`}
+                x-show={`settingsPanel === '${id}'`} x-cloak>
+                <Panel t={t} />
+              </section>
+            ))}
+          </fieldset>
+        </div>
+      </div>
+      <footer class="settings-footer">
+        <button class="action primary" type="button" x-on:click="$refs.settingsDialog.close()">{t('done')}</button>
+      </footer>
     </div>
-    <fieldset class="settings-fields" aria-labelledby="advanced-settings-title" x-bind:disabled="savingSubscription"
-      x-on:change="invalidateResults()">
-      <NodeSettings t={t} />
-      <RuleSettings t={t} />
-      <CompatibilitySettings t={t} />
-      <ResidentialSettings t={t} />
-    </fieldset>
-  </section>
+  </dialog>
 );

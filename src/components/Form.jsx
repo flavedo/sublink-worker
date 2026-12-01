@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource hono/jsx */
 import { PREDEFINED_RULE_SETS } from '../config/index.js';
-import { ConversionSettings } from './ConversionSettings.jsx';
+import { SettingsButton, SettingsDialog } from './ConversionSettings.jsx';
 import { Footer } from './Footer.jsx';
 import { Navbar } from './Navbar.jsx';
 import { formLogicFn } from './formLogic.js';
@@ -14,9 +14,7 @@ const FORM_TRANSLATIONS = [
   'invalidLocalSubscriptionKey', 'shortCodeConflict', 'localSubscriptionSaved', 'localSubscriptionListFailed',
   'loadLocalSubscriptionFailed', 'removeLocalSubscriptionFailed', 'saveLocalSubscriptionFailed',
   'localSubscriptionShortLinkPending', 'localSubscriptionShortLinkFailed',
-  'localSubscriptionStatusFailed', 'copied', 'pasteFallback', 'copyFallback',
-  'compactNodeNames', 'filterNoticeNodes', 'settingsSummary', 'settingsEnabled',
-  'minimal', 'compact', 'balanced', 'comprehensive', 'custom'
+  'localSubscriptionStatusFailed', 'copied', 'pasteFallback', 'copyFallback'
 ];
 
 const LINK_FIELDS = [
@@ -151,11 +149,12 @@ export const Form = ({ t }) => {
           <aside class="workspace-rail" aria-label={t('workspaceSidebar')}>
             <ResultPanel t={t} />
             <SavedSubscriptions t={t} />
-            <ConversionSettings t={t} />
+            <SettingsButton t={t} />
           </aside>
         </div>
       </main>
       <Footer t={t} />
+      <SettingsDialog t={t} />
       <OverwriteDialog t={t} />
       <script dangerouslySetInnerHTML={{ __html: scriptContent }} />
     </div>
