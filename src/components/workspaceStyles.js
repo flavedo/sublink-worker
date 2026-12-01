@@ -1,22 +1,25 @@
 export const workspaceStyles = `
   .sublink-app {
-    --paper: #eceee7;
-    --surface: #f2f3ec;
-    --editor: #fafaf5;
-    --toolbar: #e3e8df;
-    --ink: #1f2c24;
-    --muted: #48584d;
-    --border: #8d9b8e;
-    --divider: #bfcabf;
-    --control-border: #788a7d;
-    --soft: #dce5db;
-    --accent: #405c4a;
-    --button: #526e5d;
-    --button-hover: #486452;
-    --on-button: #fafbf6;
+    --paper: #efefec;
+    --surface: #f7f6f3;
+    --editor: #fcfcfa;
+    --toolbar: #ececeb;
+    --ink: #222528;
+    --muted: #51565c;
+    --border: #a0a2a5;
+    --divider: #c9cacc;
+    --control-border: #777d83;
+    --soft: #e3e5e7;
+    --accent: #465e43;
+    --selected: #e2e9de;
+    --on-selected: #334631;
+    --checkbox: #626a73;
+    --button: #4e674a;
+    --button-hover: #40593d;
+    --on-button: #fbfcfa;
     --danger: #8a3a40;
-    --shadow: #25322922;
-    --overlay: #252f28a6;
+    --shadow: #1c20232b;
+    --overlay: #191c207a;
     margin: 0;
     background: var(--paper);
     color: var(--ink);
@@ -25,23 +28,26 @@ export const workspaceStyles = `
   }
 
   .dark .sublink-app {
-    --paper: #252d29;
-    --surface: #2d3831;
-    --editor: #1d2521;
-    --toolbar: #333e36;
-    --ink: #f1f4ef;
-    --muted: #c6d0c5;
-    --border: #68796e;
-    --divider: #4d5e54;
-    --control-border: #78897e;
-    --soft: #3c4a41;
-    --accent: #bacdb8;
-    --button: #afc2ac;
-    --button-hover: #bfd0bc;
-    --on-button: #253329;
+    --paper: #222426;
+    --surface: #292c2f;
+    --editor: #1a1c1e;
+    --toolbar: #2e3135;
+    --ink: #f3f1ed;
+    --muted: #c0c3c7;
+    --border: #686d73;
+    --divider: #454a50;
+    --control-border: #777d83;
+    --soft: #363a40;
+    --accent: #afc7a9;
+    --selected: #344032;
+    --on-selected: #e1eadc;
+    --checkbox: #aeb6bf;
+    --button: #b2c7ac;
+    --button-hover: #c3d3be;
+    --on-button: #202b20;
     --danger: #e8b8b5;
     --shadow: #0005;
-    --overlay: #131a16a6;
+    --overlay: #111315ab;
     color-scheme: dark;
   }
 
@@ -76,8 +82,8 @@ export const workspaceStyles = `
     display: grid;
     place-items: center;
     border-radius: 7px;
-    background: var(--button);
-    color: var(--on-button);
+    background: var(--soft);
+    color: var(--ink);
   }
 
   .sublink-app .action {
@@ -98,7 +104,12 @@ export const workspaceStyles = `
   .sublink-app .action:not(:disabled):hover { background: var(--soft); }
   .sublink-app .action:disabled { opacity: .52; cursor: default; }
   .sublink-app .action.outline { background: var(--surface); border-color: var(--border); }
-  .sublink-app .action.outline[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); }
+  .sublink-app .action.outline[aria-pressed="true"],
+  .sublink-app :is(.settings-nav, .node-group-nav) .action[aria-pressed="true"] {
+    background: var(--selected);
+    border-color: var(--accent);
+    color: var(--on-selected);
+  }
   .sublink-app .action.quiet { color: var(--muted); }
   .sublink-app .action.square { width: 36px; padding: 0; }
   .sublink-app .action.primary { background: var(--button); color: var(--on-button); }
@@ -135,7 +146,7 @@ export const workspaceStyles = `
 
   .editor-toolbar h2 label, .section-heading h2 { display: flex; align-items: center; gap: 8px; }
   .editor-toolbar h2 label { font-size: 14px; white-space: nowrap; }
-  .editor-toolbar h2 i, .section-heading h2 i { color: var(--accent); }
+  .editor-toolbar h2 i, .section-heading h2 i { color: var(--muted); }
   .editor-actions { flex-wrap: nowrap; }
   .short-code { display: flex; min-width: 0; align-items: center; justify-content: end; gap: 8px; font-size: 13px; }
   .short-code span { flex: none; }
@@ -189,7 +200,7 @@ export const workspaceStyles = `
 
   .format-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; padding: 6px 4px; }
   :is(.format-name, .saved-item) code { overflow-wrap: anywhere; min-width: 0; }
-  .sublink-app .action.copy-action { color: var(--accent); }
+  .sublink-app .action.copy-action { color: var(--ink); }
   .format-list .link-field { grid-column: 1 / -1; width: 100%; margin-bottom: 8px; }
   .saved-item code { padding-inline: 4px; }
   .saved-item .inline-actions { flex-wrap: nowrap; }
@@ -209,7 +220,7 @@ export const workspaceStyles = `
     font-weight: 680;
   }
 
-  .settings-trigger i { color: var(--accent); }
+  .settings-trigger i { color: var(--muted); }
   .settings-trigger i:last-child { font-size: 11px; }
   .settings-trigger:not(:disabled):hover { background: var(--soft); }
   .settings-trigger:disabled { opacity: .52; cursor: default; }
@@ -236,18 +247,12 @@ export const workspaceStyles = `
   .settings-footer { justify-content: end; border-top: 1px solid var(--divider); }
   .settings-footer .action { min-width: 88px; }
   .settings-main { display: grid; grid-template-columns: 170px minmax(0, 1fr); min-height: 0; }
-  .settings-nav { padding: 12px 10px; border-inline-end: 1px solid var(--divider); }
+  .settings-nav { padding: 12px 10px; border-inline-end: 1px solid var(--divider); background: var(--toolbar); }
   .sublink-app .settings-nav .action { width: 100%; justify-content: start; margin-bottom: 4px; }
   .settings-nav .action i { width: 16px; text-align: center; }
-  .settings-content { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 20px 20px; }
+  .settings-content { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 20px 20px; background: var(--editor); }
   .settings-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
   .node-group-nav { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 12px 6px; }
-  .sublink-app :is(.settings-nav, .node-group-nav) .action[aria-pressed="true"] {
-    background: var(--soft);
-    border-color: var(--border);
-    color: var(--ink);
-  }
-
   .sublink-app .settings-content .disclosure > summary:hover { color: var(--accent); }
   .settings-field-grid, .settings-content .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
   .option-line {
@@ -289,11 +294,11 @@ export const workspaceStyles = `
   .option-line input[role="switch"]:checked::after { left: 17px; background: var(--on-button); }
   .node-choices, .residential-choices { margin-block: 10px; }
   .node-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
-  .pinned-node-toolbar { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--divider); }
+  .pinned-node-toolbar { position: sticky; top: 0; z-index: 1; background: var(--editor); border-bottom: 1px solid var(--divider); }
   .node-grid, .field-grid { display: grid; gap: 6px; }
   .node-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); padding: 3px; }
   .node-grid label { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; overflow-wrap: anywhere; }
-  .node-grid input { flex: none; margin: 0; accent-color: var(--accent); }
+  .node-grid input { flex: none; margin: 0; accent-color: var(--checkbox); }
   .field { display: grid; gap: 6px; margin-top: 12px; font-weight: 650; min-width: 0; }
   .sublink-app .field :is(input, textarea, select) { width: 100%; min-height: 38px; font-weight: 400; }
   .field textarea { resize: vertical; }
