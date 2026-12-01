@@ -126,19 +126,21 @@ export const workspaceStyles = `
 
   .workspace-summary {
     display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(340px, .82fr);
-    align-items: start;
-    gap: 18px;
+    grid-template-columns: minmax(0, 1.38fr) minmax(340px, .82fr);
+    align-items: stretch;
     margin-top: 26px;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: 14px;
+    background: var(--surface);
   }
 
-  .source, .workspace-card {
+  .source {
     min-width: 0;
     border: 1px solid var(--divider);
     border-radius: 12px;
     background: var(--surface);
   }
-  .workspace-card { padding: 16px; }
   .editor-toolbar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -193,7 +195,9 @@ export const workspaceStyles = `
   .input-meta .action { min-height: 30px; }
   .editor-feedback { padding: 0 16px 10px; }
   .sublink-app .conversion-error { padding: 8px 16px; border-bottom: 1px solid var(--divider); }
-  .workspace-secondary { display: grid; min-width: 0; gap: 12px; }
+  .result-panel, .workspace-secondary { min-width: 0; padding: 16px 18px; }
+  .result-panel { border-inline-end: 1px solid var(--divider); }
+  .workspace-secondary { display: grid; align-content: start; gap: 14px; }
   .section-heading { min-height: 38px; padding-bottom: 12px; border-bottom: 1px solid var(--divider); }
   .section-heading h2 { font-size: 17px; }
   .workspace-card-title { min-width: 0; }
@@ -212,16 +216,16 @@ export const workspaceStyles = `
     line-height: 17px;
   }
   .status-pill.ready { border-color: var(--accent); background: var(--selected); color: var(--on-selected); }
-  .format-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; }
+  .format-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 12px; }
   .format-card {
     min-width: 0;
-    min-height: 88px;
+    min-height: 78px;
     padding: 11px;
-    border: 1px solid var(--divider);
+    border: 0;
     border-radius: 9px;
-    background: var(--editor);
+    background: var(--toolbar);
   }
-  .format-card.ready { border-color: color-mix(in srgb, var(--accent) 45%, var(--divider)); }
+  .format-card.ready { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
   .format-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
   .format-name { display: flex; min-width: 0; align-items: center; gap: 8px; }
   .format-name i { width: 16px; color: var(--accent); text-align: center; }
@@ -246,8 +250,9 @@ export const workspaceStyles = `
     gap: 8px;
     min-height: 60px;
     margin-top: 12px;
-    border: 1px dashed var(--divider);
+    border: 0;
     border-radius: 9px;
+    background: var(--toolbar);
     color: var(--muted);
   }
   .saved-list { display: grid; gap: 8px; max-height: 232px; padding-top: 12px; overflow-y: auto; }
@@ -258,9 +263,9 @@ export const workspaceStyles = `
     column-gap: 12px;
     min-height: 52px;
     padding: 7px 7px 7px 11px;
-    border: 1px solid var(--divider);
+    border: 0;
     border-radius: 9px;
-    background: var(--editor);
+    background: var(--toolbar);
   }
 
   .saved-key { display: flex; min-width: 0; align-items: center; gap: 8px; }
@@ -276,9 +281,9 @@ export const workspaceStyles = `
     gap: 12px;
     min-height: 68px;
     padding: 10px 12px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
-    background: var(--surface);
+    border: 0;
+    border-radius: 9px;
+    background: var(--toolbar);
     text-align: start;
   }
 
@@ -412,6 +417,7 @@ export const workspaceStyles = `
     .short-code { grid-column: 1 / -1; grid-row: 2; justify-content: start; }
     .short-code input { flex: 1; max-width: 220px; }
     .workspace-summary { grid-template-columns: minmax(0, 1fr); }
+    .result-panel { border-inline-end: 0; border-bottom: 1px solid var(--divider); }
   }
 
   @media (max-width: 720px) {
@@ -432,7 +438,7 @@ export const workspaceStyles = `
   @media (max-width: 480px) {
     .sublink-app .editor-actions .action:not(.square) { padding-inline: 7px; }
     .editor-actions .primary i { display: none; }
-    .workspace-card { padding: 12px; }
+    .result-panel, .workspace-secondary { padding: 13px; }
     .section-heading { align-items: flex-start; }
     .workspace-card-title .fine { max-width: 220px; }
     .format-list { grid-template-columns: minmax(0, 1fr); }

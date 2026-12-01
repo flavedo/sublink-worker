@@ -68,7 +68,7 @@ const InputPanel = ({ t }) => (
 );
 
 const ResultPanel = ({ t }) => (
-  <section class="workspace-card result-panel" aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1">
+  <section class="result-panel" aria-labelledby="output-title" x-ref="subscriptionResults" tabindex="-1">
     <div class="section-heading">
       <h2 id="output-title">{t('conversionResults')}</h2>
       <span class="status-pill" x-bind:class="{ ready: shortLinks }" role="status" x-text="shortLinks ? $el.dataset.ready : $el.dataset.empty"
@@ -102,7 +102,7 @@ const ResultPanel = ({ t }) => (
 );
 
 const SavedSubscriptions = ({ t }) => (
-  <section aria-labelledby="saved-title" class="workspace-card local-subscriptions">
+  <section aria-labelledby="saved-title" class="local-subscriptions">
     <div class="section-heading">
       <div class="workspace-card-title">
         <h2 id="saved-title"><i class="fa-regular fa-bookmark" aria-hidden="true"></i>{t('localSubscriptions')}</h2>
