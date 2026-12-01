@@ -419,6 +419,7 @@ export const UNIFIED_RULES = [
 		ip_no_resolve: true
 	},
 	{
+		// 通用工具组沿用旧订阅中的 Speedtest 规则标识。
 		name: 'Speedtest',
 		outbound: 'Speedtest',
 		site_rules: ['category-speedtest'],
@@ -427,7 +428,9 @@ export const UNIFIED_RULES = [
 			'kbro.com.tw',
 			'kbro.com.sg',
 			'kbro.com',
-			'ooklaserver.net'
+			'ooklaserver.net',
+			'ghostty.org',
+			'fyb-aff02.com'
 		]
 	},
 	{

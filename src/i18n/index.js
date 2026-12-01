@@ -148,7 +148,7 @@ export const translations = {
       'Investing': '💰 财经投资',
       'X': '🐦 X',
       'Reddit': '💬 Reddit',
-      'Speedtest': '🚝 测速工具',
+      'Speedtest': '🧰 工具',
       'Steam': '🎮 Steam',
       'Crypto': '🪙 Crypto',
       'Kraken': '🟣 Kraken',
