@@ -108,14 +108,24 @@ const SavedSubscriptions = ({ t }) => (
       </div>
       <span class="status-pill" x-text="savedSubscriptionKeys.length + ' 条'" x-cloak></span>
     </div>
+    <label class="saved-search" x-show="savedSubscriptionKeys.length > 6" x-cloak>
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" x-model="localSubscriptionQuery" placeholder={t('searchLocalSubscriptions')}
+        aria-label={t('searchLocalSubscriptions')} />
+    </label>
     <p class="saved-empty" x-show="!savedSubscriptionKeys.length && !localSubscriptionListError" x-cloak>
       <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
       <span>{t('localSubscriptionsEmpty')}</span>
     </p>
+    <p class="saved-empty" x-show="savedSubscriptionKeys.length && !filteredSavedSubscriptionKeys.length" x-cloak>
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <span>{t('noMatchingLocalSubscriptions')}</span>
+    </p>
     <p class="error-text inline-feedback" role="status" x-text="localSubscriptionListError"></p>
     <p class="fine inline-feedback" role="status" x-text="localSubscriptionStatus"></p>
-    <ul class="saved-list">
-      <template x-for="key in savedSubscriptionKeys" x-bind:key="key">
+    <ul class="saved-list" tabindex="0" aria-label={t('localSubscriptions')}
+      x-show="filteredSavedSubscriptionKeys.length" x-cloak>
+      <template x-for="key in filteredSavedSubscriptionKeys" x-bind:key="key">
         <li class="saved-item">
           <span class="saved-key">
             <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
@@ -163,10 +173,6 @@ export const Form = ({ t }) => {
     <div class="sublink-workspace" x-data="formData()" {...{'x-on:storage.window': 'refreshLocalSubscriptions()'}}>
       <Navbar t={t} />
       <main class="shell">
-        <div class="page-heading">
-          <h1>{t('conversionTitle')}</h1>
-          <p>{t('conversionDescription')}</p>
-        </div>
         <InputPanel t={t} />
         <div class="workspace-controls">
           <SavedSubscriptions t={t} />

@@ -88,6 +88,11 @@ export const formLogicFn = (localSubscriptions) => {
             get sourceLineCount() {
                 return this.input.split('\n').filter(line => line.trim()).length;
             },
+            get filteredSavedSubscriptionKeys() {
+                const query = this.localSubscriptionQuery.trim().toLocaleLowerCase();
+                if (!query) return this.savedSubscriptionKeys;
+                return this.savedSubscriptionKeys.filter(key => key.toLocaleLowerCase().includes(query));
+            },
             selectedRules: [],
             selectedPredefinedRule: 'compact',
             includeAutoSelect: true,
@@ -110,6 +115,7 @@ export const formLogicFn = (localSubscriptions) => {
             pendingOverwriteKey: '',
             pendingShortLink: null,
             savedSubscriptionKeys: [],
+            localSubscriptionQuery: '',
             localSubscriptionStatus: '',
             conversionError: '',
             localSubscriptionListError: '',
@@ -833,7 +839,7 @@ export const formLogicFn = (localSubscriptions) => {
                 this.$nextTick(() => {
                     const results = this.$refs.subscriptionResults;
                     results.focus({ preventScroll: true });
-                    results.scrollIntoView({ block: 'nearest' });
+                    results.scrollIntoView({ block: 'center' });
                 });
             },
 

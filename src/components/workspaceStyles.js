@@ -126,9 +126,6 @@ export const workspaceStyles = `
   .sublink-app .action.primary:not(:disabled):hover { background: var(--button-hover); }
   .sublink-app :is(.action.danger, .error-text) { color: var(--danger); }
 
-  .page-heading { margin-bottom: 22px; }
-  .page-heading h1 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.2; letter-spacing: -.045em; }
-  .page-heading p { max-width: 680px; margin-top: 7px; color: var(--muted); font-size: 14px; }
   .sublink-app h2 { font-size: 16px; font-weight: 680; }
   .sublink-app h3 { font-size: 15px; }
   .fine, .option-line small, .node-grid small { color: var(--muted); font-size: 12px; }
@@ -218,6 +215,7 @@ export const workspaceStyles = `
   .result-panel {
     min-width: 0;
     margin-top: 14px;
+    scroll-margin-block: 24px;
     padding: 16px 18px;
     border: 1px solid var(--divider);
     border-radius: 14px;
@@ -281,14 +279,35 @@ export const workspaceStyles = `
     background: var(--toolbar);
     color: var(--muted);
   }
-  .saved-list { display: grid; gap: 8px; max-height: 232px; padding-top: 12px; overflow-y: auto; }
+  .saved-search { position: relative; display: block; margin-top: 12px; }
+  .saved-search i { position: absolute; top: 50%; left: 11px; color: var(--muted); font-size: 12px; transform: translateY(-50%); }
+  .saved-search input {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 10px 7px 32px;
+    border: 1px solid var(--control-border);
+    border-radius: 7px;
+    background: var(--editor);
+  }
+  .saved-list {
+    display: grid;
+    gap: 7px;
+    max-height: 168px;
+    padding: 10px 4px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--control-border) transparent;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+  .saved-list:focus-visible { outline-offset: 2px; }
   .saved-item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 12px;
-    min-height: 52px;
-    padding: 7px 7px 7px 11px;
+    min-height: 44px;
+    padding: 5px 6px 5px 10px;
     border: 0;
     border-radius: 9px;
     background: var(--toolbar);
@@ -298,7 +317,7 @@ export const workspaceStyles = `
   .saved-key i { flex: none; color: var(--accent); }
   .saved-key code { min-width: 0; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
   .saved-actions { display: flex; flex: none; align-items: center; gap: 2px; }
-  .saved-actions .action { min-height: 34px; }
+  .saved-actions .action { min-height: 32px; }
 
   .sublink-app .settings-trigger {
     display: grid;

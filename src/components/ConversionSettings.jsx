@@ -61,12 +61,15 @@ const NodeChoices = ({ t, model, enabled }) => (
   </template>
 );
 
+const NodeDisplaySettings = ({ t }) => (
+  <div class="settings-field-grid">
+    <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
+    <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
+  </div>
+);
+
 const NodeSettings = ({ t }) => (
   <>
-    <div class="settings-field-grid">
-      <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
-      <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
-    </div>
     <div class="node-group-nav" role="group" aria-label={t('nodeGroups')}>
       {NODE_GROUPS.map(([label, model]) => (
         <button key={model} class="action quiet" type="button" x-on:click={`nodeGroup = '${model}'`}
@@ -88,7 +91,7 @@ const RuleSettings = ({ t }) => (
         ))}
       </select>
     </label>
-    <details class="disclosure">
+    <details class="disclosure" open>
       <summary>{t('viewAndEditRules')}</summary>
       <div class="node-grid rule-grid">
         {UNIFIED_RULES.map(rule => (
@@ -209,7 +212,8 @@ const ResidentialSettings = ({ t }) => (
 );
 
 const SETTINGS_PANELS = [
-  ['nodes', 'nodesAndDisplay', 'fa-list-check', NodeSettings],
+  ['nodes', 'nodeSelection', 'fa-list-check', NodeSettings],
+  ['display', 'nodeDisplay', 'fa-eye', NodeDisplaySettings],
   ['rules', 'routingRules', 'fa-code-branch', RuleSettings],
   ['compatibility', 'compatibilitySettings', 'fa-sliders', CompatibilitySettings],
   ['residential', 'residentialSettings', 'fa-house', ResidentialSettings]

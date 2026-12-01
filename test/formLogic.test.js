@@ -37,6 +37,11 @@ describe('formLogic toString fix', () => {
     expect(data.compactNames).toBe(true);
     expect(data.includeAutoSelect).toBe(true);
     expect(data.includePrioritySelect).toBe(true);
+    data.savedSubscriptionKeys = ['OpenWrt', 'Home-Auto', 'openwrt-backup'];
+    data.localSubscriptionQuery = 'OPEN';
+    expect(data.filteredSavedSubscriptionKeys).toEqual(['OpenWrt', 'openwrt-backup']);
+    data.localSubscriptionQuery = '';
+    expect(data.filteredSavedSubscriptionKeys).toEqual(['OpenWrt', 'Home-Auto', 'openwrt-backup']);
   });
 });
 
@@ -104,6 +109,7 @@ describe('local subscriptions', () => {
     expect(JSON.parse(homeQuery.get('priorityNodes'))).toEqual(['Node B, backup']);
     expect(form.shortLinks.clash).toBe(origin + '/c/home');
     expect(form.$refs.subscriptionResults.scrollIntoView).toHaveBeenCalledOnce();
+    expect(form.$refs.subscriptionResults.scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
 
     form.input = work;
     form.filterNotices = false;
