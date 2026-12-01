@@ -2,13 +2,6 @@
 /** @jsxImportSource hono/jsx */
 import { UNIFIED_RULES } from '../config/index.js';
 
-const SECTIONS = [
-  ['nodes', 'nodesAndDisplay', 'fa-list-check'],
-  ['rules', 'routingRules', 'fa-code-branch'],
-  ['compatibility', 'compatibilitySettings', 'fa-gear'],
-  ['residential', 'residentialSettings', 'fa-house']
-];
-
 const NODE_GROUPS = [
   ['auto', 'autoGroup', 'checkedNodes', 'includeAutoSelect', 'includeAutoSelect'],
   ['manual', 'manualGroup', 'checkedManualNodes'],
@@ -37,7 +30,7 @@ const Switch = ({ label, hint, model, onChange }) => (
 const NodeChoices = ({ t, group, model, enabled, label }) => (
   <div x-show={`nodeGroup === '${group}'`}>
     {enabled && <Switch label={t(label)} model={enabled} />}
-    <template x-if={`screen === 'settings' && settingsTab === 'nodes' && nodeGroup === '${group}'` + (enabled ? ` && ${enabled}` : '')}>
+    <template x-if={`nodeGroup === '${group}'` + (enabled ? ` && ${enabled}` : '')}>
       <div class="node-choices">
         <p x-show="!input.trim()" class="fine">{t('nodesRequireInput')}</p>
         <p x-show="nodesStatus === 'loading'" class="fine" role="status">{t('loadingNodes')}</p>
@@ -69,7 +62,7 @@ const NodeChoices = ({ t, group, model, enabled, label }) => (
 );
 
 const NodeSettings = ({ t }) => (
-  <div x-show="settingsTab === 'nodes'">
+  <section class="settings-card">
     <h2>{t('nodesAndDisplay')}</h2>
     <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
     <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
@@ -83,11 +76,11 @@ const NodeSettings = ({ t }) => (
     {NODE_GROUPS.map(([group, , model, enabled, label]) => (
       <NodeChoices key={group} t={t} group={group} model={model} enabled={enabled} label={label} />
     ))}
-  </div>
+  </section>
 );
 
 const RuleSettings = ({ t }) => (
-  <div x-show="settingsTab === 'rules'">
+  <section class="settings-card">
     <h2>{t('routingRules')}</h2>
     <label class="field">{t('rulePreset')}
       <select x-model="selectedPredefinedRule" x-on:change="applyPredefinedRule()">
@@ -120,11 +113,11 @@ const RuleSettings = ({ t }) => (
         </button>
       </div>
     </details>
-  </div>
+  </section>
 );
 
 const CompatibilitySettings = ({ t }) => (
-  <div x-show="settingsTab === 'compatibility'">
+  <section class="settings-card">
     <h2>{t('compatibilitySettings')}</h2>
     <Switch label={t('skipCertVerify')} hint={t('skipCertVerifyTip')} model="skipCertVerify" />
     <Switch label={t('enableClashUI')} model="enableClashUI" />
@@ -159,11 +152,11 @@ const CompatibilitySettings = ({ t }) => (
         <button type="button" class="action quiet danger" x-show="configEditor || currentConfigId" x-on:click="clearBaseConfig()" x-bind:disabled="savingConfig">{t('clearConfig')}</button>
       </div>
     </details>
-  </div>
+  </section>
 );
 
 const ResidentialSettings = ({ t }) => (
-  <div x-show="settingsTab === 'residential'">
+  <section class="settings-card">
     <h2>{t('residentialSettings')}</h2>
     <Switch label={t('enableResidential')} hint={t('residentialFormatHint')} model="enableResidential"
       onChange="if (enableResidential) loadResidentialChoices()" />
@@ -228,27 +221,24 @@ const ResidentialSettings = ({ t }) => (
         </div>
       </div>
     </div>
-  </div>
+  </section>
 );
 
 export const ConversionSettings = ({ t }) => (
-  <div class="settings-layout">
-    <nav class="settings-nav" aria-label={t('conversionSettings')}>
-      {SECTIONS.map(([section, label, icon]) => (
-        <button type="button" key={section} x-on:click={`settingsTab = '${section}'; if (settingsTab === 'residential' && enableResidential) loadResidentialChoices()`}
-          x-bind:aria-pressed={`settingsTab === '${section}' ? 'true' : 'false'`}>
-          <i class={`fa-solid ${icon}`} aria-hidden="true"></i>{t(label)}
-        </button>
-      ))}
-    </nav>
-    <div class="surface preferences" x-on:change="invalidateResults()">
+  <details class="surface advanced-settings" open x-on:change="invalidateResults()">
+    <summary>
+      <span class="entry-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
+      <span class="advanced-settings-title">
+        <strong>{t('conversionSettings')}</strong>
+        <small class="fine" x-text="settingsSummary" x-cloak></small>
+      </span>
+      <i class="fa-solid fa-chevron-down advanced-settings-chevron" aria-hidden="true"></i>
+    </summary>
+    <div class="settings-grid">
       <NodeSettings t={t} />
       <RuleSettings t={t} />
       <CompatibilitySettings t={t} />
       <ResidentialSettings t={t} />
-      <div class="preferences-footer">
-        <button class="action primary" type="button" x-on:click="navigate('convert')">{t('done')}</button>
-      </div>
     </div>
-  </div>
+  </details>
 );

@@ -41,7 +41,7 @@ const InputPanel = ({ t }) => (
     </div>
     <textarea
       id="input" name="input" x-ref="inputTextarea" x-model="input" class="source-input"
-      rows={11} spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
+      rows={22} spellcheck="false" aria-describedby="input-hint" autocapitalize="none"
       placeholder={t('urlPlaceholder')} required
     ></textarea>
     <div class="input-meta">
@@ -49,14 +49,6 @@ const InputPanel = ({ t }) => (
       <span class="fine count" x-text="sourceLineCount + ' 行内容'" x-cloak></span>
     </div>
     <p class="fine inline-feedback" role="status" x-text="pasteFeedback"></p>
-    <button class="settings-entry" type="button" x-on:click="navigate('settings')">
-      <span class="entry-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
-      <span>
-        <strong>{t('conversionSettings')}</strong>
-        <span class="fine" x-text="settingsSummary" x-cloak></span>
-      </span>
-      <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-    </button>
     <button class="action primary convert-action" type="submit" x-bind:disabled="loading || savingSubscription">
       <span x-text="loading ? processingText : convertText">{t('convert')}</span>
       <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
@@ -197,10 +189,6 @@ export const Form = ({ t, lang }) => {
             <InputPanel t={t} />
             <ResultPanel t={t} />
           </div>
-        </section>
-        <section data-screen="settings" aria-labelledby="settings-title" x-show="screen === 'settings'" x-cloak>
-          <BackToConvert t={t} />
-          <div class="page-heading section-heading"><h1 id="settings-title" tabindex="-1">{t('conversionSettings')}</h1></div>
           <ConversionSettings t={t} />
         </section>
         <SavedSubscriptions t={t} />
