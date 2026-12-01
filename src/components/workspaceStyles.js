@@ -62,7 +62,7 @@ export const workspaceStyles = `
   .sublink-app ::placeholder { color: var(--muted); opacity: 1; }
 
   .sublink-workspace { min-height: 100dvh; display: flex; flex-direction: column; }
-  .sublink-app .shell { width: min(100%, 1920px); padding-inline: clamp(15px, 3vw, 56px); margin-inline: auto; }
+  .sublink-app .shell { width: min(100%, 1440px); padding-inline: clamp(15px, 3vw, 40px); margin-inline: auto; }
   .sublink-app main { flex: 1; padding-block: 25px 34px; }
   .app-header { background: var(--surface); border-bottom: 1px solid var(--divider); }
 
