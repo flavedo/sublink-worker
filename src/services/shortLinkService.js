@@ -26,13 +26,13 @@ export class ShortLinkService {
         return shortCode;
     }
 
-    async saveWorkspaceLink(code, queryString, previousQueryString) {
+    async saveWorkspaceLink(code, queryString, previousQueryString, force = false) {
         if (this.workspaceWrites.has(code)) throw new ServiceError('Short code is in use', 409);
         this.workspaceWrites.add(code);
         try {
             const existing = await this.readShortLink(code);
             if (existing?.direct && existing.queryString === queryString) return code;
-            if (existing && existing.queryString !== previousQueryString && existing.queryString !== queryString) {
+            if (!force && existing && existing.queryString !== previousQueryString && existing.queryString !== queryString) {
                 throw new ServiceError('Short code is in use', 409);
             }
             return await this.createShortLink(WORKSPACE_PREFIX + queryString, code);

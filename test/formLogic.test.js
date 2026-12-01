@@ -173,4 +173,95 @@ describe('local subscriptions', () => {
     expect(reloaded.customShortCode).toBe('');
     expect(reloaded.shortLinkPath('clash')).toBe('/c/' + firstCode);
   });
+
+  it('forces an occupied short code only after the confirmation dialog', async () => {
+    const entries = new Map();
+    const storage = {
+      get length() { return entries.size; },
+      key: index => [...entries.keys()][index] ?? null,
+      getItem: key => entries.get(key) ?? null,
+      setItem: (key, value) => entries.set(key, value),
+      removeItem: key => entries.delete(key)
+    };
+    const messages = {
+      shortCodeConflict: 'short code conflict',
+      localSubscriptionShortLinkFailed: 'short link failed',
+      localSubscriptionSaved: 'saved'
+    };
+    const origin = 'https://example.test';
+    const fakeWindow = { location: { origin, search: '' }, APP_TRANSLATIONS: messages };
+    const fetchShortLink = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 409 }))
+      .mockResolvedValueOnce(new Response('occupied'));
+    const createForm = new Function('window', 'localStorage', 'fetch', 'setTimeout', `
+      const store = (${createLocalSubscriptionStore.toString()})();
+      (${formLogicFn.toString()})(store);
+      return window.formData();
+    `);
+    const form = createForm(fakeWindow, storage, fetchShortLink, () => {});
+    form.$nextTick = callback => callback ? callback() : Promise.resolve();
+    const dialog = {
+      returnValue: '',
+      addEventListener(_, callback) { this.onClose = callback; },
+      showModal() {
+        this.returnValue = 'force';
+        this.onClose?.();
+      }
+    };
+    form.$refs = {
+      forceOverwriteDialog: dialog,
+      subscriptionResults: { focus: vi.fn(), scrollIntoView: vi.fn() }
+    };
+
+    form.input = 'source text';
+    form.customShortCode = 'occupied';
+    await form.submitForm();
+
+    expect(fetchShortLink).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchShortLink.mock.calls[0][1].body).force).toBeUndefined();
+    expect(JSON.parse(fetchShortLink.mock.calls[1][1].body).force).toBe(true);
+    expect(form.shortLinks.clash).toBe(origin + '/c/occupied');
+    expect(form.localSubscriptionStatus).toBe(messages.localSubscriptionSaved);
+  });
+
+  it('keeps the conflict error when the force confirmation is cancelled', async () => {
+    const entries = new Map();
+    const storage = {
+      get length() { return entries.size; },
+      key: index => [...entries.keys()][index] ?? null,
+      getItem: key => entries.get(key) ?? null,
+      setItem: (key, value) => entries.set(key, value),
+      removeItem: key => entries.delete(key)
+    };
+    const messages = {
+      shortCodeConflict: 'short code conflict',
+      localSubscriptionShortLinkFailed: 'short link failed'
+    };
+    const fakeWindow = { location: { origin: 'https://example.test', search: '' }, APP_TRANSLATIONS: messages };
+    const fetchShortLink = vi.fn().mockResolvedValueOnce(new Response('', { status: 409 }));
+    const createForm = new Function('window', 'localStorage', 'fetch', 'setTimeout', `
+      const store = (${createLocalSubscriptionStore.toString()})();
+      (${formLogicFn.toString()})(store);
+      return window.formData();
+    `);
+    const form = createForm(fakeWindow, storage, fetchShortLink, () => {});
+    form.$nextTick = callback => callback ? callback() : Promise.resolve();
+    const dialog = {
+      returnValue: '',
+      addEventListener(_, callback) { this.onClose = callback; },
+      showModal() {
+        this.returnValue = 'cancel';
+        this.onClose?.();
+      }
+    };
+    form.$refs = { forceOverwriteDialog: dialog };
+
+    form.input = 'source text';
+    form.customShortCode = 'occupied';
+    await form.submitForm();
+
+    expect(fetchShortLink).toHaveBeenCalledTimes(1);
+    expect(form.shortLinks).toBeNull();
+    expect(form.conversionError).toBe(messages.shortCodeConflict);
+  });
 });

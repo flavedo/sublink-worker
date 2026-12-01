@@ -113,6 +113,7 @@ export const formLogicFn = (localSubscriptions) => {
             shortLinks: null,
             savingSubscription: false,
             pendingOverwriteKey: '',
+            pendingForceKey: '',
             pendingShortLink: null,
             savedSubscriptionKeys: [],
             localSubscriptionQuery: '',
@@ -795,7 +796,23 @@ export const formLogicFn = (localSubscriptions) => {
                 }
             },
 
-            async createSubscriptionLink(key, queryString, previous, automatic) {
+            async confirmForceOverwrite(key) {
+                this.pendingForceKey = key;
+                await this.$nextTick();
+                const dialog = this.$refs.forceOverwriteDialog;
+                dialog.returnValue = '';
+                const accepted = new Promise(resolve => {
+                    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'force'), { once: true });
+                });
+                dialog.showModal();
+                try {
+                    return await accepted;
+                } finally {
+                    this.pendingForceKey = '';
+                }
+            },
+
+            async createSubscriptionLink(key, queryString, previous, automatic, force = false) {
                 const messages = window.APP_TRANSLATIONS;
                 const record = { queryString, automatic };
                 let response;
@@ -803,10 +820,20 @@ export const formLogicFn = (localSubscriptions) => {
                     response = await fetch('/shorten-v2', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ shortCode: key, queryString, previousQueryString: previous?.queryString })
+                        body: JSON.stringify({
+                            shortCode: key,
+                            queryString,
+                            previousQueryString: previous?.queryString,
+                            ...(force ? { force: true } : {})
+                        })
                     });
                     if (response.status === 409) {
                         this.pendingShortLink = null;
+                        if (!force && await this.confirmForceOverwrite(key)) {
+                            this.conversionError = '';
+                            await this.createSubscriptionLink(key, queryString, previous, automatic, true);
+                            return;
+                        }
                         this.conversionError = messages.shortCodeConflict;
                         return;
                     }

@@ -12,6 +12,7 @@ const FORM_TRANSLATIONS = [
   'configValidationError', 'validJsonConfig', 'validYamlConfig', 'parserUnavailable',
   'confirmClearConfig', 'confirmClearAll', 'urlParsedSuccess', 'confirmRemoveLocalSubscription',
   'invalidLocalSubscriptionKey', 'shortCodeConflict', 'localSubscriptionSaved', 'localSubscriptionListFailed',
+  'forceOverwriteTitle', 'forceOverwriteMessage', 'confirmForceOverwrite',
   'loadLocalSubscriptionFailed', 'removeLocalSubscriptionFailed', 'saveLocalSubscriptionFailed',
   'localSubscriptionShortLinkPending', 'localSubscriptionShortLinkFailed',
   'localSubscriptionStatusFailed', 'copied', 'pasteFallback', 'copyFallback'
@@ -159,6 +160,22 @@ const OverwriteDialog = ({ t }) => (
   </dialog>
 );
 
+const ForceOverwriteDialog = ({ t }) => (
+  <dialog x-ref="forceOverwriteDialog" aria-labelledby="force-overwrite-title"
+    aria-describedby="force-overwrite-description">
+    <form method="dialog">
+      <h2 id="force-overwrite-title">{t('forceOverwriteTitle')}</h2>
+      <p id="force-overwrite-description" class="fine inline-feedback"
+        x-text="$el.dataset.message.replace('{key}', pendingForceKey)"
+        data-message={t('forceOverwriteMessage')}></p>
+      <div class="dialog-actions">
+        <button class="action quiet" type="submit" value="cancel" autofocus>{t('cancel')}</button>
+        <button class="action primary danger" type="submit" value="force">{t('confirmForceOverwrite')}</button>
+      </div>
+    </form>
+  </dialog>
+);
+
 export const Form = ({ t }) => {
   const translations = Object.fromEntries(FORM_TRANSLATIONS.map(key => [key, t(key)]));
   const scriptContent = [
@@ -183,6 +200,7 @@ export const Form = ({ t }) => {
       <Footer t={t} />
       <SettingsDialog t={t} />
       <OverwriteDialog t={t} />
+      <ForceOverwriteDialog t={t} />
       <script dangerouslySetInnerHTML={{ __html: scriptContent }} />
     </div>
   );

@@ -126,4 +126,25 @@ describe('Worker', () => {
         const resolved = await app.request('http://localhost/resolve?url=http://localhost/c/workspace-test');
         expect(new URL((await resolved.json()).originalUrl).search).toBe(replacement);
     });
+
+    it('overwrites an occupied short code only with an explicit force flag', async () => {
+        const app = createTestApp();
+        const save = (body) => app.request('http://localhost/shorten-v2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const first = '?' + new URLSearchParams({ config: 'first source' }).toString();
+        const second = '?' + new URLSearchParams({ config: 'second source' }).toString();
+
+        expect((await save({ shortCode: 'force-test', queryString: first })).status).toBe(200);
+        expect((await save({ shortCode: 'force-test', queryString: second })).status).toBe(409);
+        expect((await save({ shortCode: 'force-test', queryString: second, force: 'yes' })).status).toBe(400);
+
+        const forced = await save({ shortCode: 'force-test', queryString: second, force: true });
+        expect(forced.status).toBe(200);
+        expect(await forced.text()).toBe('force-test');
+        const resolved = await app.request('http://localhost/resolve?url=http://localhost/c/force-test');
+        expect(new URL((await resolved.json()).originalUrl).search).toBe(second);
+    });
 });

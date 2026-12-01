@@ -124,6 +124,8 @@ export const workspaceStyles = `
     box-shadow: 0 4px 10px color-mix(in srgb, var(--button) 16%, transparent);
   }
   .sublink-app .action.primary:not(:disabled):hover { background: var(--button-hover); }
+  .sublink-app .action.primary.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .sublink-app .action.primary.danger:not(:disabled):hover { filter: brightness(.92); }
   .sublink-app :is(.action.danger, .error-text) { color: var(--danger); }
 
   .sublink-app h2 { font-size: 16px; font-weight: 680; }

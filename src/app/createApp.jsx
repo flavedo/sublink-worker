@@ -415,15 +415,16 @@ export function createApp(bindings = {}) {
     app.post('/shorten-v2', async (c) => {
         try {
             const payload = await c.req.json();
-            const { shortCode, queryString, previousQueryString } = payload ?? {};
+            const { shortCode, queryString, previousQueryString, force } = payload ?? {};
             if (typeof shortCode !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(shortCode) ||
                 typeof queryString !== 'string' || !queryString.startsWith('?') || queryString.includes('#') ||
                 !new URLSearchParams(queryString).get('config')?.trim() ||
-                (previousQueryString !== undefined && typeof previousQueryString !== 'string')) {
+                (previousQueryString !== undefined && typeof previousQueryString !== 'string') ||
+                (force !== undefined && typeof force !== 'boolean')) {
                 return c.text('Invalid short-link configuration', 400);
             }
             const shortLinks = requireShortLinkService(services.shortLinks);
-            const code = await shortLinks.saveWorkspaceLink(shortCode, queryString, previousQueryString);
+            const code = await shortLinks.saveWorkspaceLink(shortCode, queryString, previousQueryString, force === true);
             return c.text(code, 200, { 'Cache-Control': 'no-store' });
         } catch (error) {
             if (error instanceof SyntaxError) return c.text('Invalid short-link configuration', 400);
