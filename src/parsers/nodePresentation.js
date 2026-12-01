@@ -4,6 +4,8 @@ const NOTICE_PREFIX = /^(?:公告|重要提示|温馨提示|使用说明|剩余�
 const REMAINING_QUOTA = /^剩余\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:天|[kmgt]i?b\b)/i;
 const ENGLISH_NOTICE = /^(?:(?:traffic|data|bandwidth)\s*(?:left|remaining)|(?:subscription\s+)?expir(?:e[sd]?|y|ation)|announcement|notice)(?=$|[\s:\]!\d])/i;
 const BRACKET_NOTICE = /^\[[^\]]+\]\s*(?:✨\s*https?:\/\/\S+|✨?\s*(?:国内|永久|官网|备用)\s*[:：]\s*(?:https?:\/\/)?[\w.-]+\.[a-z]{2,}(?::\d+)?)$/i;
+const LEADING_FLAGS = /^(?:-\s*)?(?:\p{Regional_Indicator}{2}\uFE0F?\s*)+/u;
+const BRACKETS = /[[\]［］【】]/g;
 const LINE_LABELS = new Map([
     ['IPLC', 'IPLC'], ['IEPL', 'IEPL'], ['直连', '直连'], ['国际入口', '国际入口'],
     ['移动优化', '移动'], ['家宽', '家宽'], ['住宅', '住宅'], ['动态家宽', '动态家宽'],
@@ -20,22 +22,25 @@ function isNotice(name, keywords) {
 }
 
 function compactName(name) {
-    const match = name.trim().match(/^(?:-\s*)?(\p{Regional_Indicator}{2}\s*)?\[([^\]]+)\]\s*(?:✨\s*)?(?:(\d+(?:\.\d+)?)\s*[x×倍])?$/iu);
-    if (!match) return name;
+    const unflagged = name.trim().replace(LEADING_FLAGS, '').replace(/^-\s*(?=[[［【])/, '');
+    const plain = unflagged.replace(BRACKETS, '').trim().replace(LEADING_FLAGS, '') || '节点';
+    const match = unflagged.match(/^[[［【]([^\]］】]+)[\]］】]\s*(?:✨\s*)?(?:(\d+(?:\.\d+)?)\s*[x×倍])?$/iu);
+    if (!match) return plain;
 
-    const [, flag = '', label, multiplier] = match;
-    const parts = label.split(/\s*-\s*/).flatMap(part => {
-        const residential = part.match(/^(.+?)(动态家宽|家宽)$/);
-        return residential ? residential.slice(1) : [part];
-    });
+    const [, label, multiplier] = match;
     const locations = [];
     const line = new Set();
-    for (const part of parts) {
+    for (const part of label.replace(LEADING_FLAGS, '').split(/\s*-\s*/)) {
         const descriptor = LINE_LABELS.get(part.replace(/\s+/g, '').toUpperCase());
-        if (descriptor) line.add(descriptor);
-        else locations.push(part.replace(/([^\s\d])(\d+)$/, '$1 $2'));
+        if (descriptor) {
+            line.add(descriptor);
+            continue;
+        }
+        const [, location = part, residential] = part.match(/^(.+?)(动态家宽|家宽)$/) || [];
+        if (residential) line.add(residential);
+        if (location) locations.push(location.replace(/([^\s\d])(\d+)$/, '$1 $2'));
     }
-    if (!line.size || !locations.some(Boolean)) return name;
+    if (!line.size || !locations.length) return plain;
 
     if (line.has('动态 IP') && line.has('家宽')) {
         line.delete('动态 IP');
@@ -44,9 +49,9 @@ function compactName(name) {
     }
     if (line.has('动态家宽')) line.delete('IP');
 
-    const location = [flag.trim(), locations.join(' ')].filter(Boolean).join(' ');
-    const compact = [location, [...line].join('/'), multiplier && `${multiplier}×`].filter(Boolean).join(' · ');
-    return compact.length < name.length ? compact : name;
+    const compact = [locations.join(' '), [...line].join('/'), multiplier && `${multiplier}×`]
+        .filter(Boolean).join(' · ');
+    return compact.length < name.length ? compact : plain;
 }
 
 export function keepSubscriptionNode(name, { filterNotices, noticeKeywords = [] }) {

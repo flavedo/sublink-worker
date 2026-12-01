@@ -5,9 +5,11 @@ import { MemoryKVAdapter } from '../src/adapters/kv/memoryKv.js';
 import { decodeBase64, encodeBase64 } from '../src/utils.js';
 
 const HONG_KONG = '🇭🇰 [IPLC-移动优化-香港2] ✨ 2x';
-const HONG_KONG_SHORT = '🇭🇰 香港 2 · IPLC/移动 · 2×';
+const HONG_KONG_SHORT = '香港 2 · IPLC/移动 · 2×';
 const TAIWAN = '🇹🇼 [直连-动态IP-家宽-台湾1] ✨ 1x';
-const TAIWAN_SHORT = '🇹🇼 台湾 1 · 直连/动态家宽 · 1×';
+const TAIWAN_SHORT = '台湾 1 · 直连/动态家宽 · 1×';
+const RESIDENTIAL = '🇭🇰 [直连-香港-动态家宽-IP] ✨ 1x';
+const RESIDENTIAL_SHORT = '香港 · 直连/动态家宽 · 1×';
 const NAMES = [
     HONG_KONG, TAIWAN, '流量优化-新加坡', '⚠️ 剩余流量：20 GB', '【到期时间】2027-01-01',
     '- [重要提示]请更新订阅', '- [订阅商] ✨ 国内:portal.example.com',
@@ -25,7 +27,14 @@ describe('Subscription node presentation', () => {
             [{ filter_notices: 'true', notice_keywords: 'provider a promotion' }, { nodes: NAMES.slice(0, 3) }],
             [{ compact_names: 'true' }, {
                 nodes: NAMES,
-                nodeLabels: { [HONG_KONG]: HONG_KONG_SHORT, [TAIWAN]: TAIWAN_SHORT },
+                nodeLabels: {
+                    [HONG_KONG]: HONG_KONG_SHORT,
+                    [TAIWAN]: TAIWAN_SHORT,
+                    [NAMES[4]]: '到期时间2027-01-01',
+                    [NAMES[5]]: '重要提示请更新订阅',
+                    [NAMES[6]]: '订阅商 ✨ 国内:portal.example.com',
+                    [NAMES[7]]: '资源服✨ https://media.example.com:443',
+                },
             }],
         ]) {
             const response = await app.request(`/nodes?${new URLSearchParams({ config, ...option })}`);
@@ -77,13 +86,23 @@ describe('Subscription node presentation', () => {
         expect(xray).toEqual(names.map(shareLink));
     });
 
+    it('removes decorations even from names outside the known route naming patterns', async () => {
+        const names = ['- 🇯🇵 Japan 03', '🇸🇬 ［实验节点］ ✨ 1x', '[🇺🇸 US test]', '🇩🇪'];
+        const app = createApp({ logger: console });
+        const query = new URLSearchParams({ config: names.map(shareLink).join('\n'), compact_names: 'true' });
+        const response = await app.request(`/nodes?${query}`);
+        expect((await response.json()).nodeLabels).toEqual({
+            [names[0]]: 'Japan 03', [names[1]]: '实验节点 ✨ 1x', [names[2]]: 'US test', [names[3]]: '节点',
+        });
+    });
+
     it('keeps compact names unique and rewrites the VMess embedded name', async () => {
-        const original = `vmess://${encodeBase64(JSON.stringify({ ps: HONG_KONG, add: 'vmess.example.com' }))}`;
-        const input = [original, shareLink(HONG_KONG_SHORT, 1)].join('\n');
+        const original = `vmess://${encodeBase64(JSON.stringify({ ps: RESIDENTIAL, add: 'vmess.example.com' }))}`;
+        const input = [original, shareLink(RESIDENTIAL_SHORT, 1)].join('\n');
         const app = createApp({ logger: console });
         const response = await app.request(`/xray?${new URLSearchParams({ config: input, compact_names: 'true' })}`);
         const [vmess, ss] = decodeBase64(await response.text()).split('\n');
-        expect(JSON.parse(decodeBase64(vmess.slice(8)))).toEqual({ ps: `${HONG_KONG_SHORT} (2)`, add: 'vmess.example.com' });
-        expect(ss).toBe(shareLink(HONG_KONG_SHORT, 1));
+        expect(JSON.parse(decodeBase64(vmess.slice(8)))).toEqual({ ps: `${RESIDENTIAL_SHORT} (2)`, add: 'vmess.example.com' });
+        expect(ss).toBe(shareLink(RESIDENTIAL_SHORT, 1));
     });
 });

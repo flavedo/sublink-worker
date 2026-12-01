@@ -108,7 +108,7 @@ describe('Auto Proxy Providers Detection', () => {
 
         it('filters compatible subscriptions while preserving native Clash proxy fields', async () => {
             const name = '🇭🇰 [IPLC-移动优化-香港2] ✨ 2x';
-            const label = '🇭🇰 香港 2 · IPLC/移动 · 2×';
+            const label = '香港 2 · IPLC/移动 · 2×';
             const url = 'https://example.com/filtered-clash-sub';
             const native = { name, type: 'wireguard', server: 'hk.example.com', port: 443, ip: '192.0.2.1' };
             fetchSubscriptionWithFormat.mockResolvedValue({
