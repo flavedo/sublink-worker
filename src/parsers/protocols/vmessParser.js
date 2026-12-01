@@ -30,7 +30,7 @@ export function parseVmess(url) {
     let tagOverride;
     const hashPos = base64WithFragment.indexOf('#');
     if (hashPos >= 0) {
-        tagOverride = decodeURIComponent(base64WithFragment.slice(hashPos + 1));
+        tagOverride = decodeURIComponent(base64WithFragment.slice(hashPos + 1)).trim();
         base64WithFragment = base64WithFragment.slice(0, hashPos);
     }
 
@@ -78,8 +78,9 @@ export function parseVmess(url) {
         };
     }
 
+    const name = typeof vmessConfig.ps === 'string' ? vmessConfig.ps.trim() : vmessConfig.ps;
     return {
-        tag: tagOverride || vmessConfig.ps,
+        tag: tagOverride || name,
         type: 'vmess',
         server: vmessConfig.add,
         server_port: parseInt(vmessConfig.port),

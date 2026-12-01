@@ -6,6 +6,7 @@ import { SurgeConfigBuilder } from '../src/builders/SurgeConfigBuilder.js';
 import { generateSubconverterConfig } from '../src/config/subconverterConfig.js';
 import { createApp } from '../src/app/createApp.jsx';
 import { MemoryKVAdapter } from '../src/adapters/kv/memoryKv.js';
+import { encodeBase64 } from '../src/utils.js';
 
 const SAMPLE_NODES = `
 ss://YWVzLTEyOC1nY206cGFzc3dvcmQ@1.1.1.1:1001#Node-A
@@ -13,9 +14,9 @@ ss://YWVzLTEyOC1nY206cGFzc3dvcmQ@1.1.1.2:1002#Node-B
 ss://YWVzLTEyOC1nY206cGFzc3dvcmQ@1.1.1.3:1003#Node-C
 `;
 
-const createTestApp = () => {
+const createTestApp = (kv = new MemoryKVAdapter()) => {
     return createApp({
-        kv: new MemoryKVAdapter(),
+        kv,
         assetFetcher: null,
         logger: console,
         config: { configTtlSeconds: 60 }
@@ -219,6 +220,51 @@ describe('Node Selection (Auto Select vs Manual Select)', () => {
             expect(manualGroup.proxies).toContain('Node-B');
             expect(manualGroup.proxies).not.toContain('Node-A');
             expect(manualGroup.proxies).not.toContain('Node-C');
+        });
+
+        it('matches saved short-link selections to node names with surrounding whitespace', async () => {
+            const ssName = 'HK  Node';
+            const vlessName = 'VLESS Node';
+            const vmessName = 'VMess Node';
+            const vmess = encodeBase64(JSON.stringify({
+                ps: ` ${vmessName} `,
+                add: 'vmess.example.com',
+                port: '443',
+                id: 'eef8642b-a0f1-42ab-a446-f970a474d02b'
+            }));
+            const config = [
+                'ss://YWVzLTEyOC1nY206dGVzdA@ss.example.com:443#%20HK%20%20Node%20',
+                'ss://YWVzLTEyOC1nY206dGVzdA@ss.example.com:444#%20%20',
+                'vless://eef8642b-a0f1-42ab-a446-f970a474d02b@vless.example.com:443?type=tcp#%E3%80%80VLESS%20Node%20',
+                `vmess://${vmess}#%20`,
+            ].join('\n');
+            const query = new URLSearchParams({
+                config,
+                selectedRules: JSON.stringify(['Youtube']),
+                manualNodes: ` ${ssName} , ${vmessName} `,
+                selectNodes: ` ${vlessName} `,
+            });
+            const kv = new MemoryKVAdapter();
+            await kv.put('openwrt-test', `?${query}`);
+            const app = createTestApp(kv);
+
+            const preview = await app.request(`http://localhost/nodes?${new URLSearchParams({ config })}`);
+            const names = [ssName, 'Shadowsocks', vlessName, vmessName];
+            expect(await preview.json()).toEqual({ nodes: names });
+
+            const redirect = await app.request('http://localhost/c/openwrt-test');
+            expect(redirect.status).toBe(302);
+            const res = await app.request(redirect.headers.get('location'));
+            expect(res.status).toBe(200);
+            const parsed = yaml.load(await res.text());
+            expect(parsed.proxies.map(proxy => proxy.name)).toEqual(names);
+
+            const groups = parsed['proxy-groups'];
+            expect(groups.find(group => group.type === 'url-test').proxies).toEqual([vlessName]);
+            for (const label of ['手动选择', 'YouTube']) {
+                const group = groups.find(group => group.name.includes(label));
+                expect(group.proxies.filter(name => names.includes(name))).toEqual([ssName, vmessName]);
+            }
         });
 
         it('GET /subconverter supports manualNodes param', async () => {

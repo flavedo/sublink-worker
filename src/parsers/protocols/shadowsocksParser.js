@@ -62,7 +62,7 @@ function parsePluginString(pluginStr) {
 
 function createConfig(tag, server, server_port, method, password, pluginInfo) {
     const config = {
-        tag: tag || 'Shadowsocks',
+        tag: tag?.trim() || 'Shadowsocks',
         type: 'shadowsocks',
         server,
         server_port: parseInt(server_port),

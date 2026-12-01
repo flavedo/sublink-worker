@@ -209,7 +209,7 @@ export function parseUrlParams(url) {
 		name = decodeURIComponent(name);
 	} catch (error) { };
 
-	return { addressPart, params, name };
+	return { addressPart, params, name: name.trim() };
 }
 
 export function createTlsConfig(params) {

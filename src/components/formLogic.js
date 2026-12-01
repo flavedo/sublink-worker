@@ -416,7 +416,11 @@ export const formLogicFn = (localSubscriptions) => {
                 try {
                     const saved = JSON.parse(localStorage.getItem(storageKey));
                     if (!Array.isArray(saved) || !saved.length) return null;
-                    const restored = nodes.filter(node => saved.includes(node));
+                    const available = new Set(nodes);
+                    const selected = new Set(saved.map(name =>
+                        typeof name === 'string' && !available.has(name) ? name.trim() : name
+                    ));
+                    const restored = nodes.filter(node => selected.has(node));
                     return restored.length ? restored : null;
                 } catch {
                     return null;

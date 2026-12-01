@@ -38,6 +38,21 @@ describe('formLogic toString fix', () => {
 });
 
 describe('local subscriptions', () => {
+  it('restores cached choices after node names are trimmed', () => {
+    const fakeWindow = { APP_TRANSLATIONS: {}, PREDEFINED_RULE_SETS: {} };
+    const storage = {
+      getItem: () => JSON.stringify([' HK  Node ', ' Exact Node', 'Missing Node'])
+    };
+    const createForm = new Function('window', 'localStorage', `
+      (${formLogicFn.toString()})();
+      return window.formData();
+    `);
+    const form = createForm(fakeWindow, storage);
+    const nodes = ['HK  Node', 'Exact Node', ' Exact Node', 'Other Node'];
+
+    expect(form.getSavedCheckedNodes(nodes, 'manualNodesChecked')).toEqual(['HK  Node', ' Exact Node']);
+  });
+
   it('keeps both original subscriptions after a short-link failure and retries with the same key', async () => {
     const entries = new Map();
     const storage = {
