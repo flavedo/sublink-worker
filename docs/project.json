@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "conventions_version": "1.0.0",
+  "name": "sublink",
+  "profile": "code",
+  "knowledge_storage": "internal",
+  "status": "ready",
+  "purpose": "维护代理订阅解析、转换、短链与界面，兼容 Cloudflare Workers、Vercel 和 Node/Docker 运行环境。",
+  "acceptance": [
+    "解析和转换兼容性由相应回归覆盖。",
+    "Workers、Vercel、Node 的构建或联调结果分别说明。"
+  ],
+  "required_paths": [
+    "AGENTS.md",
+    "docs/project.md",
+    ".agents/skills",
+    "docs/architecture.md"
+  ],
+  "references": [
+    "README.md",
+    "package.json",
+    "vitest.config.js"
+  ],
+  "knowledge_roots": [
+    {
+      "kind": "local",
+      "path": ".",
+      "role": "项目代码、文档和研究产物的权威工作区"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "src",
+      "role": "源代码"
+    },
+    {
+      "path": "test",
+      "role": "回归"
+    },
+    {
+      "path": "dist",
+      "role": "生成产物"
+    },
+    {
+      "path": "docs",
+      "role": "项目规范"
+    }
+  ],
+  "validation_commands": [
+    {
+      "command": "npm run test -- --run",
+      "purpose": "非 watch Vitest，Workers 测试池读取 wrangler.toml，需项目依赖"
+    },
+    {
+      "command": "npm run build:node",
+      "purpose": "Node 构建，更新构建信息并生成 dist/node-server.cjs；按需执行"
+    }
+  ],
+  "skill_candidates": "docs/skill-candidates.md"
+}
