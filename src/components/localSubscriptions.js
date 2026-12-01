@@ -39,12 +39,6 @@ export const createLocalSubscriptionStore = (getStorage = () => localStorage) =>
         },
         read,
         save,
-        markShortLinkReady(key, queryString) {
-            const record = read(key);
-            if (record?.queryString !== queryString) return false;
-            save(key, { queryString, shortLinkReady: true });
-            return true;
-        },
         remove(key) {
             getStorage().removeItem(prefix + key);
         }

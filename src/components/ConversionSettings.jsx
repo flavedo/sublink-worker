@@ -3,9 +3,9 @@
 import { UNIFIED_RULES } from '../config/index.js';
 
 const NODE_GROUPS = [
-  ['auto', 'autoGroup', 'checkedNodes', 'includeAutoSelect', 'includeAutoSelect'],
-  ['manual', 'manualGroup', 'checkedManualNodes'],
-  ['priority', 'priorityGroup', 'checkedPriorityNodes', 'includePrioritySelect', 'includePrioritySelect']
+  ['autoNodeSelection', 'checkedNodes', 'includeAutoSelect'],
+  ['manualNodeSelection', 'checkedManualNodes'],
+  ['priorityNodeSelection', 'checkedPriorityNodes', 'includePrioritySelect']
 ];
 
 const RESIDENTIAL_COUNTRIES = [
@@ -27,10 +27,16 @@ const Switch = ({ label, hint, model, onChange }) => (
   </label>
 );
 
-const NodeChoices = ({ t, group, model, enabled, label }) => (
-  <div x-show={`nodeGroup === '${group}'`}>
-    {enabled && <Switch label={t(label)} model={enabled} />}
-    <template x-if={`nodeGroup === '${group}'` + (enabled ? ` && ${enabled}` : '')}>
+const NodeChoices = ({ t, title, model, enabled }) => (
+  <details class="disclosure node-group" x-data="{ groupOpen: false }" {...{'x-on:toggle.self': 'groupOpen = $el.open'}}>
+    <summary>
+      <span>{title}</span>
+      <small class="fine" x-text={enabled ? `${enabled} ? $el.dataset.on : $el.dataset.off` : undefined}
+        data-on={t('groupEnabled')} data-off={t('groupDisabled')}>{t('groupEnabled')}</small>
+      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+    </summary>
+    {enabled && <Switch label={t(enabled)} model={enabled} />}
+    <template x-if={enabled ? `groupOpen && ${enabled}` : 'groupOpen'}>
       <div class="node-choices">
         <p x-show="!input.trim()" class="fine">{t('nodesRequireInput')}</p>
         <p x-show="nodesStatus === 'loading'" class="fine" role="status">{t('loadingNodes')}</p>
@@ -58,30 +64,32 @@ const NodeChoices = ({ t, group, model, enabled, label }) => (
         </div>
       </div>
     </template>
-  </div>
+  </details>
+);
+
+const SettingsSection = ({ title, summary, binding, children }) => (
+  <details class="settings-section">
+    <summary>
+      <span><strong>{title}</strong><small class="fine" x-text={binding}>{summary}</small></span>
+      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+    </summary>
+    <div class="settings-body">{children}</div>
+  </details>
 );
 
 const NodeSettings = ({ t }) => (
-  <section class="settings-card">
-    <h2>{t('nodesAndDisplay')}</h2>
+  <SettingsSection title={t('nodesAndDisplay')} summary={t('settingsSummary')} binding="settingsSummary">
     <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
     <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
-    <h3 class="group-heading">{t('nodeGroups')}</h3>
-    <div class="segments" role="group" aria-label={t('nodeGroups')}>
-      {NODE_GROUPS.map(([group, label]) => (
-        <button type="button" key={group} x-on:click={`nodeGroup = '${group}'`}
-          x-bind:aria-pressed={`nodeGroup === '${group}' ? 'true' : 'false'`}>{t(label)}</button>
-      ))}
-    </div>
-    {NODE_GROUPS.map(([group, , model, enabled, label]) => (
-      <NodeChoices key={group} t={t} group={group} model={model} enabled={enabled} label={label} />
+    {NODE_GROUPS.map(([label, model, enabled]) => (
+      <NodeChoices key={label} t={t} title={t(label)} model={model} enabled={enabled} />
     ))}
-  </section>
+  </SettingsSection>
 );
 
 const RuleSettings = ({ t }) => (
-  <section class="settings-card">
-    <h2>{t('routingRules')}</h2>
+  <SettingsSection title={t('routingRules')} summary={t('compact')}
+    binding="window.APP_TRANSLATIONS[selectedPredefinedRule]">
     <label class="field">{t('rulePreset')}
       <select x-model="selectedPredefinedRule" x-on:change="applyPredefinedRule()">
         {['minimal', 'compact', 'balanced', 'comprehensive', 'custom'].map(preset => (
@@ -100,25 +108,11 @@ const RuleSettings = ({ t }) => (
         ))}
       </div>
     </details>
-    <details class="disclosure">
-      <summary>{t('subconverterConfigTitle')}</summary>
-      <p class="fine inline-feedback">{t('subconverterConfigDesc')}</p>
-      <input type="text" class="link-field" readonly aria-label={t('subconverterConfigTitle')}
-        x-ref="subconverterLink" x-bind:value="getSubconverterUrl()" />
-      <div class="inline-actions accessory">
-        <button type="button" class="action outline" x-on:click="copySubconverterUrl()">
-          <i class="fa-regular fa-copy" aria-hidden="true"></i>
-          <span x-show="!subconverterCopied">{t('copySubconverterUrl')}</span>
-          <span x-show="subconverterCopied">{t('copiedSubconverterUrl')}</span>
-        </button>
-      </div>
-    </details>
-  </section>
+  </SettingsSection>
 );
 
 const CompatibilitySettings = ({ t }) => (
-  <section class="settings-card">
-    <h2>{t('compatibilitySettings')}</h2>
+  <SettingsSection title={t('compatibilitySettings')} summary={t('compatibilitySummary')}>
     <Switch label={t('skipCertVerify')} hint={t('skipCertVerifyTip')} model="skipCertVerify" />
     <Switch label={t('enableClashUI')} model="enableClashUI" />
     <div x-show="enableClashUI" class="field-grid">
@@ -152,12 +146,12 @@ const CompatibilitySettings = ({ t }) => (
         <button type="button" class="action quiet danger" x-show="configEditor || currentConfigId" x-on:click="clearBaseConfig()" x-bind:disabled="savingConfig">{t('clearConfig')}</button>
       </div>
     </details>
-  </section>
+  </SettingsSection>
 );
 
 const ResidentialSettings = ({ t }) => (
-  <section class="settings-card">
-    <h2>{t('residentialSettings')}</h2>
+  <SettingsSection title={t('residentialSettings')} summary={t('groupDisabled')}
+    binding={`enableResidential ? '${t('groupEnabled')}' : '${t('groupDisabled')}'`}>
     <Switch label={t('enableResidential')} hint={t('residentialFormatHint')} model="enableResidential"
       onChange="if (enableResidential) loadResidentialChoices()" />
     <div x-show="enableResidential">
@@ -221,24 +215,20 @@ const ResidentialSettings = ({ t }) => (
         </div>
       </div>
     </div>
-  </section>
+  </SettingsSection>
 );
 
 export const ConversionSettings = ({ t }) => (
-  <details class="surface advanced-settings" open x-on:change="invalidateResults()">
-    <summary>
-      <span class="entry-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
-      <span class="advanced-settings-title">
-        <strong>{t('conversionSettings')}</strong>
-        <small class="fine" x-text="settingsSummary" x-cloak></small>
-      </span>
-      <i class="fa-solid fa-chevron-down advanced-settings-chevron" aria-hidden="true"></i>
-    </summary>
-    <div class="settings-grid">
+  <section class="advanced-settings" aria-labelledby="advanced-settings-title">
+    <div class="rail-heading">
+      <h2 id="advanced-settings-title"><i class="fa-solid fa-sliders" aria-hidden="true"></i>{t('conversionSettings')}</h2>
+    </div>
+    <fieldset class="settings-fields" aria-labelledby="advanced-settings-title" x-bind:disabled="savingSubscription"
+      x-on:change="invalidateResults()">
       <NodeSettings t={t} />
       <RuleSettings t={t} />
       <CompatibilitySettings t={t} />
       <ResidentialSettings t={t} />
-    </div>
-  </details>
+    </fieldset>
+  </section>
 );

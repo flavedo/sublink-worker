@@ -91,4 +91,39 @@ describe('Worker', () => {
         expect(text).toBeTruthy();
         expect(kvMock.put).toHaveBeenCalled();
     });
+
+    it('saves large workspace subscriptions and serves their short links directly', async () => {
+        const app = createTestApp();
+        const source = Array.from({ length: 200 }, (_, index) =>
+            'vless://00000000-0000-4000-8000-000000000001@example.test:443?security=tls#Node-' + index
+        ).join('\n');
+        const params = new URLSearchParams({ config: source, include_priority_select: 'true' });
+        expect(params.toString().length).toBeGreaterThan(16000);
+
+        const preview = await app.request('http://localhost/nodes', { method: 'POST', body: params });
+        expect((await preview.json()).nodes).toHaveLength(200);
+
+        const save = (queryString, previousQueryString) => app.request('http://localhost/shorten-v2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ shortCode: 'workspace-test', queryString, previousQueryString })
+        });
+        const original = '?' + params.toString();
+        const result = await save(original);
+        expect(result.status).toBe(200);
+        expect(await result.text()).toBe('workspace-test');
+        for (const prefix of ['x', 'c', 'b', 's']) {
+            const subscription = await app.request('http://localhost/' + prefix + '/workspace-test');
+            expect(subscription.status).toBe(200);
+            expect(subscription.headers.has('location')).toBe(false);
+            await subscription.text();
+        }
+
+        const replacement = '?' + new URLSearchParams({ config: source.split('\n')[0] }).toString();
+        expect((await save(replacement)).status).toBe(409);
+        expect((await save(replacement, original)).status).toBe(200);
+        expect((await save(replacement, original)).status).toBe(200);
+        const resolved = await app.request('http://localhost/resolve?url=http://localhost/c/workspace-test');
+        expect(new URL((await resolved.json()).originalUrl).search).toBe(replacement);
+    });
 });

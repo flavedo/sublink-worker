@@ -43,7 +43,7 @@ export function createApp(bindings = {}) {
 
         return c.html(
             <Layout title={t('pageTitle')} description={t('pageDescription')} keywords={t('pageKeywords')} lang={lang}>
-                <Form t={t} lang={lang} />
+                <Form t={t} />
                 <UpdateChecker />
             </Layout>
         );
@@ -318,14 +318,12 @@ export function createApp(bindings = {}) {
         }
     });
 
-    app.get('/nodes', async (c) => {
-        const config = c.req.query('config');
+    const previewNodes = async (c, config, requestedUa, nodeOptions) => {
         if (!config) {
             return c.json({ nodes: [] });
         }
-        const ua = c.req.query('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
+        const ua = requestedUa || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
         try {
-            const nodeOptions = parseNodeOptions(c);
             const builder = new BaseConfigBuilder(config, {}, resolveLanguage(c.get('lang')), ua,
                 true, false, [], [], { ...nodeOptions, preview: true });
             const items = await builder.parseCustomItems();
@@ -337,6 +335,15 @@ export function createApp(bindings = {}) {
         } catch (error) {
             return c.json({ nodes: [], error: error?.message || 'Failed to parse nodes' });
         }
+    };
+
+    app.get('/nodes', (c) => previewNodes(c, c.req.query('config'), c.req.query('ua'), parseNodeOptions(c)));
+    app.post('/nodes', async (c) => {
+        const params = new URLSearchParams(await c.req.text());
+        return previewNodes(c, params.get('config'), params.get('ua'), {
+            filterNotices: parseBooleanFlag(params.get('filter_notices')),
+            compactNames: parseBooleanFlag(params.get('compact_names'))
+        });
     });
 
     app.get('/xray', async (c) => {
@@ -405,15 +412,40 @@ export function createApp(bindings = {}) {
         }
     });
 
+    app.post('/shorten-v2', async (c) => {
+        try {
+            const payload = await c.req.json();
+            const { shortCode, queryString, previousQueryString } = payload ?? {};
+            if (typeof shortCode !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(shortCode) ||
+                typeof queryString !== 'string' || !queryString.startsWith('?') || queryString.includes('#') ||
+                !new URLSearchParams(queryString).get('config')?.trim() ||
+                (previousQueryString !== undefined && typeof previousQueryString !== 'string')) {
+                return c.text('Invalid short-link configuration', 400);
+            }
+            const shortLinks = requireShortLinkService(services.shortLinks);
+            const code = await shortLinks.saveWorkspaceLink(shortCode, queryString, previousQueryString);
+            return c.text(code, 200, { 'Cache-Control': 'no-store' });
+        } catch (error) {
+            if (error instanceof SyntaxError) return c.text('Invalid short-link configuration', 400);
+            return handleError(c, error, runtime.logger);
+        }
+    });
+
     const redirectHandler = (prefix) => async (c) => {
         try {
             const code = c.req.param('code');
             const shortLinks = requireShortLinkService(services.shortLinks);
-            const originalParam = await shortLinks.resolveShortCode(code);
-            if (!originalParam) return c.text('Short URL not found', 404);
+            const link = await shortLinks.readShortLink(code);
+            if (!link?.queryString) return c.text('Short URL not found', 404);
 
-            const url = new URL(c.req.url);
-            return c.redirect(`${url.origin}/${prefix}${originalParam}`);
+            const destination = `${new URL(c.req.url).origin}/${prefix}${link.queryString}`;
+            if (link.direct) {
+                const response = await app.fetch(new Request(destination, { headers: c.req.raw.headers }), c.env);
+                const headers = new Headers(response.headers);
+                headers.set('Cache-Control', 'no-store');
+                return new Response(response.body, { status: response.status, headers });
+            }
+            return c.redirect(destination);
         } catch (error) {
             return handleError(c, error, runtime.logger);
         }
