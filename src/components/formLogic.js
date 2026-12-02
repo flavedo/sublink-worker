@@ -84,7 +84,11 @@ export const formLogicFn = (localSubscriptions) => {
             copiedFormat: null,
             copyTimer: null,
             copyFeedback: '',
-            pasteFeedback: '',
+            editorFeedback: '',
+            expandingSubscription: false,
+            get hasSubscriptionUrl() {
+                return /^\s*https?:\/\//im.test(this.input);
+            },
             get sourceLineCount() {
                 return this.input.split('\n').filter(line => line.trim()).length;
             },
@@ -218,7 +222,7 @@ export const formLogicFn = (localSubscriptions) => {
                 // Watchers to save state
                 this.$watch('input', val => {
                     localStorage.setItem('inputTextarea', val);
-                    this.pasteFeedback = '';
+                    this.editorFeedback = '';
                     if (this.restoredSubscriptionInput !== val) {
                         this.invalidateResults();
                         this.restoredSubscriptionInput = null;
@@ -302,11 +306,44 @@ export const formLogicFn = (localSubscriptions) => {
                 try {
                     const text = await navigator.clipboard.readText();
                     if (text && !this.savingSubscription) this.input = text;
-                    this.pasteFeedback = '';
+                    this.editorFeedback = '';
                 } catch {
-                    this.pasteFeedback = window.APP_TRANSLATIONS.pasteFallback;
+                    this.editorFeedback = window.APP_TRANSLATIONS.pasteFallback;
                 }
                 this.$refs.inputTextarea.focus();
+            },
+
+            async expandSubscription() {
+                if (this.savingSubscription || this.expandingSubscription || !this.hasSubscriptionUrl) return;
+                const input = this.input;
+                const messages = window.APP_TRANSLATIONS;
+                clearTimeout(this.parseDebounceTimer);
+                this.expandingSubscription = true;
+                this.editorFeedback = '';
+                try {
+                    const body = new URLSearchParams({ config: input });
+                    if (this.customUA) body.set('ua', this.customUA);
+                    const response = await fetch('/expand-subscription', { method: 'POST', body });
+                    if (this.input !== input) return;
+                    if (response.status === 422) {
+                        this.editorFeedback = messages.subscriptionExpandEmpty;
+                        return;
+                    }
+                    if (!response.ok) throw new Error('Unable to expand subscription');
+                    const links = (await response.text()).trim();
+                    if (this.input !== input) return;
+                    if (!links) throw new Error('Missing node links');
+                    this.input = links;
+                    await this.$nextTick();
+                    if (this.input === links) {
+                        this.editorFeedback = messages.subscriptionExpanded.replace('{count}', links.split('\n').length);
+                        this.$refs.inputTextarea.focus();
+                    }
+                } catch {
+                    if (this.input === input) this.editorFeedback = messages.subscriptionExpandFailed;
+                } finally {
+                    this.expandingSubscription = false;
+                }
             },
 
             shortLinkPath(format) {
@@ -745,7 +782,7 @@ export const formLogicFn = (localSubscriptions) => {
             },
 
             async submitForm() {
-                if (this.savingSubscription || this.savingConfig || !this.input.trim()) return;
+                if (this.savingSubscription || this.savingConfig || this.expandingSubscription || !this.input.trim()) return;
                 const messages = window.APP_TRANSLATIONS;
                 this.conversionError = '';
                 const customCode = this.customShortCode.trim();
@@ -946,6 +983,7 @@ export const formLogicFn = (localSubscriptions) => {
 
                 try {
                     const url = new URL(text);
+                    if (url.origin !== window.location.origin) return false;
                     // Check if it matches our short link pattern: /[bcxs]/[code]
                     const pathMatch = url.pathname.match(/^\/([bcxs])\/([a-zA-Z0-9_-]+)$/);
                     if (pathMatch) {
@@ -966,7 +1004,7 @@ export const formLogicFn = (localSubscriptions) => {
 
             // Try to parse subscription URL
             async tryParseSubscriptionUrl(text) {
-                if (!this.isSubscriptionUrl(text)) {
+                if (this.expandingSubscription || !this.isSubscriptionUrl(text)) {
                     return;
                 }
 
@@ -1001,7 +1039,7 @@ export const formLogicFn = (localSubscriptions) => {
                     }
 
                     // Now parse the full URL and populate form
-                    if (this.input.trim() !== text || this.restoredSubscriptionInput === this.input) return;
+                    if (this.expandingSubscription || this.input.trim() !== text || this.restoredSubscriptionInput === this.input) return;
                     this.populateFormFromUrl(urlToParse);
 
                     // Show a success message

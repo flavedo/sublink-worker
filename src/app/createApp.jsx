@@ -346,6 +346,51 @@ export function createApp(bindings = {}) {
         });
     });
 
+    app.post('/expand-subscription', async (c) => {
+        c.header('Cache-Control', 'no-store');
+        const params = new URLSearchParams(await c.req.text());
+        const input = params.get('config') || '';
+        if (!/^\s*https?:\/\//im.test(input)) return c.text('Missing subscription URL', 400);
+
+        const origin = new URL(c.req.url).origin;
+        const userAgent = params.get('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
+        const headers = { 'User-Agent': userAgent };
+        const results = [];
+        try {
+            for (const line of input.split('\n').map(line => line.trim()).filter(Boolean)) {
+                let sources = [line];
+                const url = /^https?:\/\//i.test(line) ? new URL(line) : null;
+                if (url?.origin === origin) {
+                    const shortCode = url.pathname.match(/^\/[bcxs]\/([a-zA-Z0-9_-]+)$/)?.[1];
+                    const query = shortCode
+                        ? await requireShortLinkService(services.shortLinks).resolveShortCode(shortCode)
+                        : /^\/(clash|singbox|xray|surge)$/.test(url.pathname) ? url.search : '';
+                    const config = new URLSearchParams(query).get('config');
+                    if (!config) return c.text('Subscription not found', 404);
+                    sources = config.split('\n').map(source => source.trim()).filter(Boolean);
+                }
+
+                for (const source of sources) {
+                    let links;
+                    if (/^https?:\/\//i.test(source)) {
+                        if (new URL(source).origin === origin) return c.text('Nested local subscription', 422);
+                        const response = await fetch(source, { headers, signal: AbortSignal.timeout(15000) });
+                        if (!response.ok) return c.text('Unable to fetch subscription', 502);
+                        links = extractNodeLinks(await readShareLinkLines(response));
+                    } else {
+                        links = extractNodeLinks(tryDecodeSubscriptionLines(source));
+                    }
+                    if (!links.length) return c.text('No node links found', 422);
+                    for (const link of links) results.push(link);
+                }
+            }
+            if (!results.length) return c.text('No node links found', 422);
+            return c.text(results.join('\n'));
+        } catch {
+            return c.text('Unable to expand subscription', 502);
+        }
+    });
+
     app.get('/xray', async (c) => {
         const inputString = c.req.query('config');
         if (!inputString) {
@@ -364,9 +409,7 @@ export function createApp(bindings = {}) {
             if (trimmedProxy.startsWith('http://') || trimmedProxy.startsWith('https://')) {
                 try {
                     const response = await fetch(trimmedProxy, { method: 'GET', headers });
-                    const text = await response.text();
-                    let processed = tryDecodeSubscriptionLines(text, { decodeUriComponent: true });
-                    if (!Array.isArray(processed)) processed = [processed];
+                    const processed = await readShareLinkLines(response);
                     finalProxyList.push(...processed.filter(item => typeof item === 'string' && item.trim() !== ''));
                 } catch (e) {
                     runtime.logger.warn('Failed to fetch the proxy', e);
@@ -560,6 +603,16 @@ function parsePriorityNodes(raw) {
 
 function parseBooleanFlag(value) {
     return value === 'true' || value === true;
+}
+
+async function readShareLinkLines(response) {
+    const decoded = tryDecodeSubscriptionLines(await response.text(), { decodeUriComponent: true });
+    return Array.isArray(decoded) ? decoded : [decoded];
+}
+
+function extractNodeLinks(decoded) {
+    const lines = Array.isArray(decoded) ? decoded : [decoded];
+    return lines.filter(line => /^(?:ss|ssr|vmess|vless|trojan|hysteria|hysteria2|hy2|tuic|anytls|socks|socks5):\/\/\S/i.test(line));
 }
 
 function parseNodeOptions(c) {

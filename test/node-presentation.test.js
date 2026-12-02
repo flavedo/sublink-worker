@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import yaml from 'js-yaml';
 import { createApp } from '../src/app/createApp.jsx';
 import { MemoryKVAdapter } from '../src/adapters/kv/memoryKv.js';
@@ -104,5 +104,35 @@ describe('Subscription node presentation', () => {
         const [vmess, ss] = decodeBase64(await response.text()).split('\n');
         expect(JSON.parse(decodeBase64(vmess.slice(8)))).toEqual({ ps: `${RESIDENTIAL_SHORT} (2)`, add: 'vmess.example.com' });
         expect(ss).toBe(shareLink(RESIDENTIAL_SHORT, 1));
+    });
+
+    it('expands a local Clash short link into original node links without dropping other inputs', async () => {
+        const kv = new MemoryKVAdapter();
+        const app = createApp({ kv, logger: console });
+        const upstream = 'https://provider.example.test/subscription';
+        const parsedLink = shareLink(HONG_KONG, 1);
+        const existingLink = shareLink(TAIWAN, 2);
+        await kv.put('openwrt-test', 'workspace:?' + new URLSearchParams({ config: upstream, compact_names: 'true' }));
+        const request = (config) => app.request('/expand-subscription', {
+            method: 'POST',
+            body: new URLSearchParams({ config, ua: 'test-agent' })
+        });
+        const upstreamFetch = vi.spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(new Response(encodeBase64(parsedLink + '\nignored text')))
+            .mockResolvedValueOnce(new Response('proxies: []'));
+
+        try {
+            const input = `http://localhost/c/openwrt-test\n${existingLink}`;
+            const expanded = await request(input);
+            expect(expanded.status).toBe(200);
+            expect(expanded.headers.get('cache-control')).toBe('no-store');
+            expect(await expanded.text()).toBe(parsedLink + '\n' + existingLink);
+            expect(upstreamFetch).toHaveBeenCalledWith(upstream, expect.objectContaining({
+                headers: { 'User-Agent': 'test-agent' }
+            }));
+            expect((await request(input)).status).toBe(422);
+        } finally {
+            upstreamFetch.mockRestore();
+        }
     });
 });

@@ -540,6 +540,8 @@ export const workspaceStyles = `
   }
 
   @media (max-width: 480px) {
+    .editor-toolbar { grid-template-columns: minmax(0, 1fr); }
+    .editor-actions { flex-wrap: wrap; }
     .sublink-app .editor-actions .action:not(.square) { padding-inline: 7px; }
     .editor-actions .primary i { display: none; }
     .workspace-card, .result-panel { padding: 13px; }

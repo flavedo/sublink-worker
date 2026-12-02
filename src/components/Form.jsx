@@ -15,7 +15,8 @@ const FORM_TRANSLATIONS = [
   'forceOverwriteTitle', 'forceOverwriteMessage', 'confirmForceOverwrite',
   'loadLocalSubscriptionFailed', 'removeLocalSubscriptionFailed', 'saveLocalSubscriptionFailed',
   'localSubscriptionShortLinkPending', 'localSubscriptionShortLinkFailed',
-  'localSubscriptionStatusFailed', 'copied', 'pasteFallback', 'copyFallback'
+  'localSubscriptionStatusFailed', 'copied', 'pasteFallback', 'copyFallback',
+  'subscriptionExpanded', 'subscriptionExpandFailed', 'subscriptionExpandEmpty'
 ];
 
 const LINK_FIELDS = [
@@ -39,7 +40,12 @@ const InputPanel = ({ t }) => (
         <button class="action quiet" type="button" x-on:click="pasteInput()" x-bind:disabled="savingSubscription">
           <i class="fa-regular fa-clipboard" aria-hidden="true"></i>{t('paste')}
         </button>
-        <button class="action primary" type="submit" x-bind:disabled="savingSubscription || savingConfig">
+        <button class="action outline" type="button" x-on:click="expandSubscription()"
+          x-bind:disabled="savingSubscription || expandingSubscription || !hasSubscriptionUrl">
+          <span x-text="expandingSubscription ? $el.dataset.loading : $el.dataset.label"
+            data-label={t('expandSubscription')} data-loading={t('expandingSubscription')}>{t('expandSubscription')}</span>
+        </button>
+        <button class="action primary" type="submit" x-bind:disabled="savingSubscription || savingConfig || expandingSubscription">
           <span x-text="savingSubscription ? processingText : convertText">{t('convert')}</span>
           <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
@@ -64,7 +70,7 @@ const InputPanel = ({ t }) => (
           x-on:click="clearAll()" x-bind:disabled="savingSubscription">{t('clearInput')}</button>
       </div>
     </div>
-    <p class="fine inline-feedback editor-feedback" role="status" x-text="pasteFeedback" x-show="pasteFeedback" x-cloak></p>
+    <p class="fine inline-feedback editor-feedback" role="status" x-text="editorFeedback" x-show="editorFeedback" x-cloak></p>
   </form>
 );
 

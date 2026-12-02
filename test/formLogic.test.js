@@ -46,6 +46,50 @@ describe('formLogic toString fix', () => {
 });
 
 describe('local subscriptions', () => {
+  it('replaces a subscription URL with node links and preserves edits made during a request', async () => {
+    const original = 'https://example.test/c/openwrt';
+    const links = 'ss://sample-one\nvless://sample-two';
+    const messages = {
+      subscriptionExpanded: 'loaded {count}',
+      subscriptionExpandEmpty: 'no links'
+    };
+    const fakeWindow = { location: { origin: 'https://example.test' }, APP_TRANSLATIONS: messages };
+    let completeRequest;
+    const fetchLinks = vi.fn()
+      .mockResolvedValueOnce(new Response('No links', { status: 422 }))
+      .mockResolvedValueOnce(new Response(links))
+      .mockImplementationOnce(() => new Promise(resolve => { completeRequest = resolve; }));
+    const createForm = new Function('window', 'fetch', `
+      (${formLogicFn.toString()})();
+      return window.formData();
+    `);
+    const form = createForm(fakeWindow, fetchLinks);
+    form.$nextTick = () => Promise.resolve();
+    form.$refs = { inputTextarea: { focus: vi.fn() } };
+    form.input = original;
+    form.customUA = 'test-agent';
+
+    await form.expandSubscription();
+    expect(form.input).toBe(original);
+    expect(form.editorFeedback).toBe(messages.subscriptionExpandEmpty);
+    await form.expandSubscription();
+    const [endpoint, request] = fetchLinks.mock.calls[1];
+    expect(endpoint).toBe('/expand-subscription');
+    expect(request.method).toBe('POST');
+    expect(Object.fromEntries(request.body)).toEqual({ config: original, ua: 'test-agent' });
+    expect(form.input).toBe(links);
+    expect(form.editorFeedback).toBe('loaded 2');
+    expect(form.$refs.inputTextarea.focus).toHaveBeenCalledOnce();
+
+    form.input = original;
+    const pending = form.expandSubscription();
+    form.input = 'new input';
+    completeRequest(new Response(links));
+    await pending;
+    expect(form.input).toBe('new input');
+    expect(form.expandingSubscription).toBe(false);
+  });
+
   it('restores cached choices after node names are trimmed', () => {
     const fakeWindow = { APP_TRANSLATIONS: {}, PREDEFINED_RULE_SETS: {} };
     const storage = {
