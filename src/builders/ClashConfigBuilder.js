@@ -334,11 +334,13 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
             const nodeSelectName = this.t('outboundNames.Node Select');
             const autoSelectName = this.t('outboundNames.Auto Select');
             let frontProxy = this.getPresentedNodeName(this.residentialOptions.frontProxy);
-            const useResidentialFront = !frontProxy || ['node-select', 'Node Select', nodeSelectName].includes(frontProxy);
+            const followsAutoSelect = ['auto-select', 'Auto Select', autoSelectName].includes(frontProxy);
+            const useResidentialFront = !frontProxy || ['node-select', 'Node Select', nodeSelectName].includes(frontProxy)
+                || (followsAutoSelect && !this.includeAutoSelect);
 
             if (useResidentialFront) {
                 frontProxy = this.t('outboundNames.Residential Front');
-            } else if (frontProxy === 'auto-select' || frontProxy === 'Auto Select') {
+            } else if (followsAutoSelect) {
                 frontProxy = autoSelectName;
             }
 

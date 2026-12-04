@@ -99,7 +99,7 @@ export const formLogicFn = (localSubscriptions) => {
             },
             selectedRules: [],
             selectedPredefinedRule: 'compact',
-            includeAutoSelect: true,
+            includeAutoSelect: false,
             includePrioritySelect: true,
             enableClashUI: false,
             externalController: '',
@@ -171,7 +171,7 @@ export const formLogicFn = (localSubscriptions) => {
 
                 // Load saved data
                 this.input = localStorage.getItem('inputTextarea') || '';
-                this.includeAutoSelect = localStorage.getItem('includeAutoSelect') !== 'false';
+                this.includeAutoSelect = localStorage.getItem('includeAutoSelect') === 'true';
                 this.includePrioritySelect = localStorage.getItem('includePrioritySelect') !== 'false';
                 this.priorityNodes = this.readPriorityNodes(localStorage.getItem('priorityNodesChecked'));
                 this.enableClashUI = localStorage.getItem('enableClashUI') === 'true';
@@ -739,7 +739,7 @@ export const formLogicFn = (localSubscriptions) => {
                 const manualNodes = this.getManualNodesParam();
                 if (manualNodes) params.append('manualNodes', manualNodes);
 
-                if (!this.includeAutoSelect) params.append('include_auto_select', 'false');
+                params.append('include_auto_select', String(this.includeAutoSelect));
                 this.appendPriorityNodeOptions(params);
                 if (this.enableClashUI) params.append('enable_clash_ui', 'true');
                 if (this.externalController) params.append('external_controller', this.externalController);

@@ -30,7 +30,7 @@ const Switch = ({ label, hint, model, onChange }) => (
 const NodeChoices = ({ t, model, enabled }) => (
   <template x-if={`settingsOpen && settingsPanel === 'nodes' && nodeGroup === '${model}'`}>
     <div>
-      {enabled && <Switch label={t(enabled)} model={enabled} />}
+      {enabled === 'includePrioritySelect' && <Switch label={t(enabled)} model={enabled} />}
       <div class="node-choices" x-show={enabled}>
         <p x-show="!input.trim()" class="fine">{t('nodesRequireInput')}</p>
         <p x-show="nodesStatus === 'loading'" class="fine" role="status">{t('loadingNodes')}</p>
@@ -70,6 +70,7 @@ const NodeDisplaySettings = ({ t }) => (
 
 const NodeSettings = ({ t }) => (
   <>
+    <Switch label={t('includeAutoSelect')} model="includeAutoSelect" />
     <div class="node-group-nav" role="group" aria-label={t('nodeGroups')}>
       {NODE_GROUPS.map(([label, model]) => (
         <button key={model} class="action quiet" type="button" x-on:click={`nodeGroup = '${model}'`}
@@ -152,7 +153,7 @@ const ResidentialSettings = ({ t }) => (
         <label class="field">{t('residentialFront')}
           <select x-model="residentialFront">
             <option value="node-select">{t('followNodeSelect')}</option>
-            <option value="auto-select">{t('followAutoSelect')}</option>
+            <option value="auto-select" x-bind:disabled="!includeAutoSelect">{t('followAutoSelect')}</option>
             <optgroup label={t('shareUrls')} x-show="nodes.length">
               <template x-for="node in nodes" x-bind:key="node">
                 <option x-bind:value="node" x-text="nodeLabel(node)"></option>

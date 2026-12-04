@@ -35,7 +35,8 @@ describe('formLogic toString fix', () => {
     expect(data.sourceLineCount).toBe(2);
     expect(data.filterNotices).toBe(true);
     expect(data.compactNames).toBe(true);
-    expect(data.includeAutoSelect).toBe(true);
+    expect(data.includeAutoSelect).toBe(false);
+    expect(data.enableResidential).toBe(false);
     expect(data.includePrioritySelect).toBe(true);
     data.savedSubscriptionKeys = ['OpenWrt', 'Home-Auto', 'openwrt-backup'];
     data.localSubscriptionQuery = 'OPEN';
@@ -147,6 +148,8 @@ describe('local subscriptions', () => {
     form.customShortCode = 'home';
     await form.submitForm();
     const homeQuery = new URLSearchParams(JSON.parse(fetchShortLink.mock.calls[0][1].body).queryString);
+    expect(homeQuery.get('include_auto_select')).toBe('false');
+    expect(homeQuery.has('enable_residential')).toBe(false);
     expect(homeQuery.get('filter_notices')).toBe('true');
     expect(homeQuery.get('compact_names')).toBe('true');
     expect(homeQuery.has('notice_keywords')).toBe(false);
@@ -156,6 +159,7 @@ describe('local subscriptions', () => {
     expect(form.$refs.subscriptionResults.scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
 
     form.input = work;
+    form.includeAutoSelect = true;
     form.filterNotices = false;
     form.compactNames = false;
     form.includePrioritySelect = false;
@@ -170,6 +174,7 @@ describe('local subscriptions', () => {
     expect(reloaded.savedSubscriptionKeys).toEqual(['home', 'work']);
     reloaded.loadLocalSubscription('home');
     expect(reloaded.input).toBe(home);
+    expect(reloaded.includeAutoSelect).toBe(false);
     expect(reloaded.filterNotices).toBe(true);
     expect(reloaded.compactNames).toBe(true);
     expect(reloaded.includePrioritySelect).toBe(true);
@@ -177,6 +182,7 @@ describe('local subscriptions', () => {
     expect(reloaded.shortLinks.surge).toBe(origin + '/s/home');
     reloaded.loadLocalSubscription('work');
     expect(reloaded.input).toBe(work);
+    expect(reloaded.includeAutoSelect).toBe(true);
     expect(reloaded.filterNotices).toBe(false);
     expect(reloaded.compactNames).toBe(false);
     expect(reloaded.includePrioritySelect).toBe(false);
@@ -204,6 +210,7 @@ describe('local subscriptions', () => {
     expect(JSON.parse(fetchShortLink.mock.calls[3][1].body).previousQueryString).toBe(retry.queryString);
     reloaded.loadLocalSubscription('work');
     expect(reloaded.input).toBe(work);
+    expect(reloaded.includeAutoSelect).toBe(true);
     expect(reloaded.shortLinks.clash).toBe(origin + '/c/work');
 
     fetchShortLink.mockImplementation(async (_, request) => new Response(JSON.parse(request.body).shortCode));
