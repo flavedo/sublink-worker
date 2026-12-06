@@ -89,6 +89,22 @@ export const formLogicFn = (localSubscriptions) => {
             get hasSubscriptionUrl() {
                 return /^\s*https?:\/\//im.test(this.input);
             },
+            isBase64Subscription(text) {
+                const compact = typeof text === 'string' ? text.trim().replace(/\s+/g, '') : '';
+                if (compact.length < 16 || compact.length % 4 === 1 ||
+                    !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) {
+                    return false;
+                }
+                try {
+                    const decoded = atob(compact.padEnd(Math.ceil(compact.length / 4) * 4, '='));
+                    return /(?:ss|ssr|vmess|vless|trojan|hysteria|hysteria2|hy2|tuic|anytls|socks|socks5):\/\//i.test(decoded);
+                } catch {
+                    return false;
+                }
+            },
+            get hasExpandableSource() {
+                return this.hasSubscriptionUrl || this.isBase64Subscription(this.input);
+            },
             get sourceLineCount() {
                 return this.input.split('\n').filter(line => line.trim()).length;
             },
@@ -314,7 +330,7 @@ export const formLogicFn = (localSubscriptions) => {
             },
 
             async expandSubscription() {
-                if (this.savingSubscription || this.expandingSubscription || !this.hasSubscriptionUrl) return;
+                if (this.savingSubscription || this.expandingSubscription || !this.hasExpandableSource) return;
                 const input = this.input;
                 const messages = window.APP_TRANSLATIONS;
                 clearTimeout(this.parseDebounceTimer);

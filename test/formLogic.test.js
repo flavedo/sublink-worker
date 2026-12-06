@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { formLogicFn } from '../src/components/formLogic.js';
 import { createLocalSubscriptionStore } from '../src/components/localSubscriptions.js';
+import { encodeBase64 } from '../src/utils.js';
 
 describe('formLogic toString fix', () => {
   it('includes parseSurgeConfigInput definition in toString output', () => {
@@ -112,6 +113,35 @@ describe('local subscriptions', () => {
     expect(form.input).toBe('https://example.test/subscription');
     expect(form.editorFeedback).toBe('network restricted');
     expect(form.expandingSubscription).toBe(false);
+  });
+
+  it('expands a Base64 subscription into individual node links', async () => {
+    const links = 'ss://sample-one\nvless://sample-two';
+    const base64 = encodeBase64(links);
+    const messages = {
+      subscriptionExpanded: 'loaded {count}',
+      subscriptionExpandEmpty: 'no links',
+      subscriptionExpandRestricted: 'network restricted'
+    };
+    const fakeWindow = { location: { origin: 'https://example.test' }, APP_TRANSLATIONS: messages };
+    const fetchLinks = vi.fn().mockResolvedValue(new Response(links));
+    const createForm = new Function('window', 'fetch', `
+      (${formLogicFn.toString()})();
+      return window.formData();
+    `);
+    const form = createForm(fakeWindow, fetchLinks);
+    form.$nextTick = () => Promise.resolve();
+    form.$refs = { inputTextarea: { focus: vi.fn() } };
+    form.input = base64;
+
+    expect(form.hasExpandableSource).toBe(true);
+    await form.expandSubscription();
+
+    const [endpoint, request] = fetchLinks.mock.calls[0];
+    expect(endpoint).toBe('/expand-subscription');
+    expect(Object.fromEntries(request.body)).toEqual({ config: base64 });
+    expect(form.input).toBe(links);
+    expect(form.editorFeedback).toBe('loaded 2');
   });
 
   it('restores cached choices after node names are trimmed', () => {

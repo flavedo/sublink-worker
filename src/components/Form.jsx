@@ -42,7 +42,7 @@ const InputPanel = ({ t }) => (
           <i class="fa-regular fa-clipboard" aria-hidden="true"></i>{t('paste')}
         </button>
         <button class="action outline" type="button" x-on:click="expandSubscription()"
-          x-bind:disabled="savingSubscription || expandingSubscription || !hasSubscriptionUrl">
+          x-bind:disabled="savingSubscription || expandingSubscription || !hasExpandableSource">
           <span x-text="expandingSubscription ? $el.dataset.loading : $el.dataset.label"
             data-label={t('expandSubscription')} data-loading={t('expandingSubscription')}>{t('expandSubscription')}</span>
         </button>
