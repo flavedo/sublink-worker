@@ -14,6 +14,7 @@ const NAMES = [
     HONG_KONG, TAIWAN, '流量优化-新加坡', '⚠️ 剩余流量：20 GB', '【到期时间】2027-01-01',
     '- [重要提示]请更新订阅', '- [订阅商] ✨ 国内:portal.example.com',
     '- [资源服]✨ https://media.example.com:443', 'Provider A Promotion',
+    '@有效期2027-01-06', '@剩余流量80G',
 ];
 
 const shareLink = (name, index) => `ss://YWVzLTEyOC1nY206dGVzdA@s${index}.example.com:443#${encodeURIComponent(name)}`;

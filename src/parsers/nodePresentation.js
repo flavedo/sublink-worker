@@ -14,7 +14,7 @@ const LINE_LABELS = new Map([
 
 function isNotice(name, keywords) {
     if (typeof name !== 'string') return false;
-    const text = name.normalize('NFKC').replace(/^[\s\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F—–\-]+/u, '').trim();
+    const text = name.normalize('NFKC').replace(/^[\s@\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F—–\-]+/u, '').trim();
     const title = text.replace(/^[\[【]/, '');
     const lower = text.toLowerCase();
     return NOTICE_PREFIX.test(title) || REMAINING_QUOTA.test(title) || ENGLISH_NOTICE.test(title) ||
