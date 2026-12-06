@@ -58,6 +58,7 @@ export const translations = {
     subscriptionExpanded: '已将 {count} 条节点链接填入输入框。',
     subscriptionExpandFailed: '无法读取订阅，请检查链接后重试。',
     subscriptionExpandEmpty: '有输入无法展开成节点链接，原文已保留。',
+    subscriptionExpandRestricted: '订阅源拒绝了当前网络访问（常见于 IP 鉴权或地区限制）。请切换到允许的网络后重试，或直接粘贴节点链接。',
     copyFallback: '已选中链接，可手动复制。',
     conversionSettings: '高级设置',
     openSettings: '打开设置',

@@ -52,7 +52,8 @@ describe('local subscriptions', () => {
     const links = 'ss://sample-one\nvless://sample-two';
     const messages = {
       subscriptionExpanded: 'loaded {count}',
-      subscriptionExpandEmpty: 'no links'
+      subscriptionExpandEmpty: 'no links',
+      subscriptionExpandRestricted: 'network restricted'
     };
     const fakeWindow = { location: { origin: 'https://example.test' }, APP_TRANSLATIONS: messages };
     let completeRequest;
@@ -88,6 +89,28 @@ describe('local subscriptions', () => {
     completeRequest(new Response(links));
     await pending;
     expect(form.input).toBe('new input');
+    expect(form.expandingSubscription).toBe(false);
+  });
+
+  it('explains when a subscription rejects the Worker network', async () => {
+    const fakeWindow = {
+      location: { origin: 'https://example.test' },
+      APP_TRANSLATIONS: {
+        subscriptionExpandRestricted: 'network restricted'
+      }
+    };
+    const fetchLinks = vi.fn().mockResolvedValue(new Response('restricted', { status: 403 }));
+    const createForm = new Function('window', 'fetch', `
+      (${formLogicFn.toString()})();
+      return window.formData();
+    `);
+    const form = createForm(fakeWindow, fetchLinks);
+    form.input = 'https://example.test/subscription';
+
+    await form.expandSubscription();
+
+    expect(form.input).toBe('https://example.test/subscription');
+    expect(form.editorFeedback).toBe('network restricted');
     expect(form.expandingSubscription).toBe(false);
   });
 

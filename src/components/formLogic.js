@@ -329,6 +329,10 @@ export const formLogicFn = (localSubscriptions) => {
                         this.editorFeedback = messages.subscriptionExpandEmpty;
                         return;
                     }
+                    if (response.status === 403) {
+                        this.editorFeedback = messages.subscriptionExpandRestricted;
+                        return;
+                    }
                     if (!response.ok) throw new Error('Unable to expand subscription');
                     const links = (await response.text()).trim();
                     if (this.input !== input) return;

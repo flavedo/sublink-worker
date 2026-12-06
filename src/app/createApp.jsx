@@ -375,7 +375,12 @@ export function createApp(bindings = {}) {
                     if (/^https?:\/\//i.test(source)) {
                         if (new URL(source).origin === origin) return c.text('Nested local subscription', 422);
                         const response = await fetch(source, { headers, signal: AbortSignal.timeout(15000) });
-                        if (!response.ok) return c.text('Unable to fetch subscription', 502);
+                        if (!response.ok) {
+                            if (response.status === 403 || response.status === 451) {
+                                return c.text('Subscription source rejected the current network', 403);
+                            }
+                            return c.text('Unable to fetch subscription', 502);
+                        }
                         links = extractNodeLinks(await readShareLinkLines(response));
                     } else {
                         links = extractNodeLinks(tryDecodeSubscriptionLines(source));

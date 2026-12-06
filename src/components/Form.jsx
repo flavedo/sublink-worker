@@ -16,7 +16,8 @@ const FORM_TRANSLATIONS = [
   'loadLocalSubscriptionFailed', 'removeLocalSubscriptionFailed', 'saveLocalSubscriptionFailed',
   'localSubscriptionShortLinkPending', 'localSubscriptionShortLinkFailed',
   'localSubscriptionStatusFailed', 'copied', 'pasteFallback', 'copyFallback',
-  'subscriptionExpanded', 'subscriptionExpandFailed', 'subscriptionExpandEmpty'
+  'subscriptionExpanded', 'subscriptionExpandFailed', 'subscriptionExpandEmpty',
+  'subscriptionExpandRestricted'
 ];
 
 const LINK_FIELDS = [

@@ -135,4 +135,24 @@ describe('Subscription node presentation', () => {
             upstreamFetch.mockRestore();
         }
     });
+
+    it('reports subscriptions that reject the Worker network', async () => {
+        const app = createApp({ logger: console });
+        const upstreamFetch = vi.spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(new Response('{"error":"AUTH_FAIL"}', { status: 403 }));
+
+        try {
+            const response = await app.request('/expand-subscription', {
+                method: 'POST',
+                body: new URLSearchParams({
+                    config: 'https://provider.example.test/restricted',
+                    ua: 'test-agent'
+                })
+            });
+            expect(response.status).toBe(403);
+            expect(await response.text()).toBe('Subscription source rejected the current network');
+        } finally {
+            upstreamFetch.mockRestore();
+        }
+    });
 });
