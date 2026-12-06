@@ -137,6 +137,19 @@ describe('Subscription node presentation', () => {
         }
     });
 
+    it('expands Base64 subscription content into individual node links', async () => {
+        const app = createApp({ logger: console });
+        const links = [shareLink('First node', 1), shareLink('Second node', 2)];
+        const response = await app.request('/expand-subscription', {
+            method: 'POST',
+            body: new URLSearchParams({ config: encodeBase64(links.join('\n')) })
+        });
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(await response.text()).toBe(links.join('\n'));
+    });
+
     it('reports subscriptions that reject the Worker network', async () => {
         const app = createApp({ logger: console });
         const upstreamFetch = vi.spyOn(globalThis, 'fetch')

@@ -350,7 +350,7 @@ export function createApp(bindings = {}) {
         c.header('Cache-Control', 'no-store');
         const params = new URLSearchParams(await c.req.text());
         const input = params.get('config') || '';
-        if (!/^\s*https?:\/\//im.test(input)) return c.text('Missing subscription URL', 400);
+        if (!input.trim()) return c.text('Missing subscription source', 400);
 
         const origin = new URL(c.req.url).origin;
         const userAgent = params.get('ua') || getRequestHeader(c.req, 'User-Agent') || DEFAULT_USER_AGENT;
