@@ -19,7 +19,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         this.singboxVersion = singboxVersion;  // '1.11' or '1.12'
 
         if (this.config?.dns?.servers?.length > 0) {
-            this.config.dns.servers[0].detour = this.t('outboundNames.Node Select');
+            this.config.dns.servers[0].detour = this.t(`outboundNames.${this.getDefaultProxyOutbound()}`);
         }
     }
 
@@ -185,6 +185,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
     }
 
     addNodeSelectGroup(proxyList) {
+        if (!this.includeManualSelect) return;
         this.config.outbounds = this.config.outbounds || [];
         const tag = this.t('outboundNames.Node Select');
         if (this.hasOutboundTag(tag)) return;
@@ -214,6 +215,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         return buildSelectorMemberList({
             proxyList: this.filterManualNodes(proxyList),
             translator: this.t,
+            includeManualSelect: this.includeManualSelect,
             includeAutoSelect: this.includeAutoSelect,
             includePrioritySelect: this.includePrioritySelect
         });
@@ -221,7 +223,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
 
     addOutboundGroups(outbounds, proxyList) {
         outbounds.forEach(outbound => {
-            if (outbound !== this.t('outboundNames.Node Select')) {
+            if (outbound !== 'Node Select' && outbound !== this.t('outboundNames.Node Select')) {
                 let selectorMembers;
                 if (REJECT_DEFAULT_RULES.has(outbound)) {
                     selectorMembers = ['REJECT', 'DIRECT'];
@@ -411,13 +413,13 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
         rules.filter(rule => Array.isArray(rule.src_ip_cidr) && rule.src_ip_cidr.length > 0).map(rule => {
             this.config.route.rules.push(attachProtocolIfNeeded({
                 source_ip_cidr: rule.src_ip_cidr,
-                outbound: this.t(`outboundNames.${rule.outbound}`)
+                outbound: this.resolveRuleOutbound(rule.outbound)
             }, rule));
         });
 
         rules.forEach(rule => {
             if (hasMatchValues(rule.domain_suffix) || hasMatchValues(rule.domain_keyword)) {
-                const entry = { outbound: this.t(`outboundNames.${rule.outbound}`) };
+                const entry = { outbound: this.resolveRuleOutbound(rule.outbound) };
                 if (hasMatchValues(rule.domain_suffix)) entry.domain_suffix = rule.domain_suffix;
                 if (hasMatchValues(rule.domain_keyword)) entry.domain_keyword = rule.domain_keyword;
                 this.config.route.rules.push(attachProtocolIfNeeded(entry, rule));
@@ -426,7 +428,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
             if (sites.length) {
                 this.config.route.rules.push(attachProtocolIfNeeded({
                     rule_set: sites,
-                    outbound: this.t(`outboundNames.${rule.outbound}`)
+                    outbound: this.resolveRuleOutbound(rule.outbound)
                 }, rule));
             }
         });
@@ -439,14 +441,14 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
                         .filter(ip => ip !== '')
                         .map(ip => `${ip}-ip`))
                 ],
-                outbound: this.t(`outboundNames.${rule.outbound}`)
+                outbound: this.resolveRuleOutbound(rule.outbound)
             }, rule));
         });
 
         rules.filter(rule => hasMatchValues(rule.ip_cidr)).map(rule => {
             this.config.route.rules.push(attachProtocolIfNeeded({
                 ip_cidr: rule.ip_cidr,
-                outbound: this.t(`outboundNames.${rule.outbound}`)
+                outbound: this.resolveRuleOutbound(rule.outbound)
             }, rule));
         });
 
@@ -460,7 +462,7 @@ export class SingboxConfigBuilder extends BaseConfigBuilder {
 
         this.config.route.rules.unshift(
             { clash_mode: 'direct', outbound: 'DIRECT' },
-            { clash_mode: 'global', outbound: this.t('outboundNames.Node Select') },
+            { clash_mode: 'global', outbound: this.t(`outboundNames.${this.getDefaultProxyOutbound()}`) },
             { action: 'sniff' },
             { protocol: 'dns', action: 'hijack-dns' }
         );

@@ -293,6 +293,7 @@ export function createApp(bindings = {}) {
                 }
             }
 
+            const includeManualSelect = c.req.query('include_manual_select') !== 'false';
             const includeAutoSelect = c.req.query('include_auto_select') !== 'false';
             const includePrioritySelect = c.req.query('include_priority_select') === 'true';
             const customRules = parseJsonArray(c.req.query('customRules'));
@@ -304,6 +305,7 @@ export function createApp(bindings = {}) {
                 selectedRules,
                 customRules,
                 lang,
+                includeManualSelect,
                 includeAutoSelect,
                 includePrioritySelect,
                 selectNodes,
@@ -626,6 +628,7 @@ function parseNodeOptions(c) {
         filterNotices: parseBooleanFlag(c.req.query('filter_notices')),
         compactNames: parseBooleanFlag(c.req.query('compact_names')),
         priorityNodes: parsePriorityNodes(c.req.query('priorityNodes')),
+        includeManualSelect: c.req.query('include_manual_select') !== 'false',
         noticeKeywords: (c.req.query('notice_keywords') || '').split('\n')
             .map(keyword => keyword.normalize('NFKC').trim().toLowerCase()).filter(Boolean),
     };

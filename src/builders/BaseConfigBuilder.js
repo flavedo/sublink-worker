@@ -18,7 +18,8 @@ export class BaseConfigBuilder {
         this.includePrioritySelect = includePrioritySelect;
         this.selectNodes = selectNodes;
         this.manualNodes = manualNodes;
-        this.nodeOptions = nodeOptions;
+        this.nodeOptions = nodeOptions || {};
+        this.includeManualSelect = this.nodeOptions.includeManualSelect !== false;
         this.nodeNames = new Map();
         this.priorityNodeNames = new Map();
         this.providerUrls = [];  // URLs to use as providers (auto-sync)
@@ -317,11 +318,23 @@ export class BaseConfigBuilder {
      * @returns {string[]} - Filtered list
      */
     filterManualNodes(proxyList) {
-        if (!Array.isArray(this.manualNodes) || this.manualNodes.length === 0) {
+        if (!this.includeManualSelect || !Array.isArray(this.manualNodes) || this.manualNodes.length === 0) {
             return proxyList;
         }
         const selected = new Set(this.manualNodes.map(name => this.getPresentedNodeName(name)));
         return proxyList.filter(name => selected.has(name));
+    }
+
+    getDefaultProxyOutbound() {
+        if (this.includeManualSelect) return 'Node Select';
+        if (this.includeAutoSelect) return 'Auto Select';
+        if (this.includePrioritySelect) return 'Priority Select';
+        return 'Fall Back';
+    }
+
+    resolveRuleOutbound(outbound) {
+        const resolved = outbound === 'Node Select' ? this.getDefaultProxyOutbound() : outbound;
+        return this.t(`outboundNames.${resolved}`);
     }
 
     get hasPriorityNodeFilter() {

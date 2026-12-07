@@ -246,6 +246,7 @@ export const translations = {
     noResidentialNodesFound: '暂未获取到可用家宽节点',
     generalSettings: '通用设置',
     includeAutoSelect: '包含自动选择分组',
+    includeManualSelect: '包含默认选择分组',
     includePrioritySelect: '包含优先选择分组',
     skipCertVerify: '跳过证书验证',
     skipCertVerifyTip: '跳过 TLS 证书验证（不推荐）',

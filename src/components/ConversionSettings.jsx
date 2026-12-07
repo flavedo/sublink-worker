@@ -4,7 +4,7 @@ import { UNIFIED_RULES } from '../config/index.js';
 
 const NODE_GROUPS = [
   ['autoNodeSelection', 'checkedNodes', 'includeAutoSelect'],
-  ['manualNodeSelection', 'checkedManualNodes'],
+  ['manualNodeSelection', 'checkedManualNodes', 'includeManualSelect'],
   ['priorityNodeSelection', 'checkedPriorityNodes', 'includePrioritySelect']
 ];
 
@@ -30,7 +30,7 @@ const Switch = ({ label, hint, model, onChange }) => (
 const NodeChoices = ({ t, model, enabled }) => (
   <template x-if={`settingsOpen && settingsPanel === 'nodes' && nodeGroup === '${model}'`}>
     <div>
-      {enabled === 'includePrioritySelect' && <Switch label={t(enabled)} model={enabled} />}
+      {enabled && <Switch label={t(enabled)} model={enabled} />}
       <div class="node-choices" x-show={enabled}>
         <p x-show="!input.trim()" class="fine">{t('nodesRequireInput')}</p>
         <p x-show="nodesStatus === 'loading'" class="fine" role="status">{t('loadingNodes')}</p>
@@ -71,7 +71,6 @@ const GeneralSettings = ({ t }) => (
 
 const NodeSettings = ({ t }) => (
   <>
-    <Switch label={t('includeAutoSelect')} model="includeAutoSelect" />
     <div class="node-group-nav" role="group" aria-label={t('nodeGroups')}>
       {NODE_GROUPS.map(([label, model]) => (
         <button key={model} class="action quiet" type="button" x-on:click={`nodeGroup = '${model}'`}

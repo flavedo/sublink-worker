@@ -314,5 +314,65 @@ describe('Node Selection (Auto Select vs Manual Select)', () => {
             expect(text).toContain('(Node\\-A)');
             expect(text).toContain('(Node\\-B)');
         });
+
+        it('respects include_manual_select=false across all formats and falls back cleanly', async () => {
+            const app = createTestApp();
+            const params = new URLSearchParams({
+                config: SAMPLE_NODES,
+                selectedRules: JSON.stringify(['GFW', 'Google']),
+                selectNodes: 'Node-A',
+                manualNodes: 'Node-B',
+                include_manual_select: 'false',
+                include_auto_select: 'true',
+                include_priority_select: 'false'
+            });
+            const [clashRes, singboxRes, surgeRes, subconverterRes] = await Promise.all(
+                ['clash', 'singbox', 'surge', 'subconverter'].map(format =>
+                    app.request(`http://localhost/${format}?${params}`)
+                )
+            );
+
+            const clashConfig = yaml.load(await clashRes.text());
+            expect(clashConfig['proxy-groups'].find(g => g.name === '🚀 手动选择')).toBeUndefined();
+            const clashGoogle = clashConfig['proxy-groups'].find(g => g.name.includes('Google'));
+            expect(clashGoogle.proxies).not.toContain('🚀 手动选择');
+            expect(clashGoogle.proxies).toEqual(['⚡ 自动选择', 'Node-A', 'Node-B', 'Node-C', 'DIRECT', 'REJECT']);
+            expect(clashConfig.rules).toContainEqual(expect.stringMatching(/^RULE-SET,gfw,⚡ 自动选择$/));
+
+            const singboxConfig = await singboxRes.json();
+            expect(singboxConfig.outbounds.find(o => o.tag === '🚀 手动选择')).toBeUndefined();
+            expect(singboxConfig.dns.servers[0].detour).toBe('⚡ 自动选择');
+            expect(singboxConfig.route.rules).toContainEqual({ clash_mode: 'global', outbound: '⚡ 自动选择' });
+            expect(singboxConfig.route.rules).toContainEqual(expect.objectContaining({ rule_set: ['gfw'], outbound: '⚡ 自动选择' }));
+
+            const surgeText = await surgeRes.text();
+            expect(surgeText).not.toContain('🚀 手动选择 = select');
+            expect(surgeText).toContain('gfw.conf,⚡ 自动选择');
+
+            const subconverterText = await subconverterRes.text();
+            expect(subconverterText).not.toMatch(/custom_proxy_group=.*手动选择/);
+            expect(subconverterText).toContain('ruleset=⚡ 自动选择,[]GEOSITE,gfw');
+
+            // When all three groups are disabled, Node Select rules fall back to 🐟 漏网之鱼
+            params.set('include_auto_select', 'false');
+            const [clashAllOff, singboxAllOff, surgeAllOff, subAllOff] = await Promise.all(
+                ['clash', 'singbox', 'surge', 'subconverter'].map(format =>
+                    app.request(`http://localhost/${format}?${params}`)
+                )
+            );
+            const clashOff = yaml.load(await clashAllOff.text());
+            expect(clashOff['proxy-groups'].map(g => g.name)).toEqual(['🔎 Google', '🐟 漏网之鱼']);
+            expect(clashOff.rules).toContainEqual(expect.stringMatching(/^RULE-SET,gfw,🐟 漏网之鱼$/));
+
+            const singboxOff = await singboxAllOff.json();
+            expect(singboxOff.dns.servers[0].detour).toBe('🐟 漏网之鱼');
+            expect(singboxOff.route.rules).toContainEqual({ clash_mode: 'global', outbound: '🐟 漏网之鱼' });
+            expect(singboxOff.route.rules).toContainEqual(expect.objectContaining({ rule_set: ['gfw'], outbound: '🐟 漏网之鱼' }));
+
+            expect(await surgeAllOff.text()).toContain('gfw.conf,🐟 漏网之鱼');
+            const subOffText = await subAllOff.text();
+            expect(subOffText).toContain('ruleset=🐟 漏网之鱼,[]GEOSITE,gfw');
+            expect(subOffText).toMatch(/custom_proxy_group=🐟 漏网之鱼`select`\[\]DIRECT`\.\*/);
+        });
     });
 });

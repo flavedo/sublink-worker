@@ -15,31 +15,50 @@ function escapeRegex(str) {
 	return str.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
 }
 
-function resolveGroupName(rule, t) {
+function resolveGroupName(rule, t, defaultOutbound = 'Node Select') {
 	const outbound = rule.outbound || rule.name;
 	if (outbound === 'DIRECT') return 'DIRECT';
 	if (outbound === 'REJECT') return 'REJECT';
-	return t(`outboundNames.${outbound}`);
+	const resolved = outbound === 'Node Select' ? defaultOutbound : outbound;
+	return t(`outboundNames.${resolved}`);
 }
 
 /**
  * Generate subconverter external config (INI format)
  */
-export function generateSubconverterConfig({ selectedRules = [], customRules = [], lang = 'zh-CN', includeAutoSelect = true, includePrioritySelect = false, selectNodes = [], manualNodes = [], priorityNodes } = {}) {
+export function generateSubconverterConfig({
+	selectedRules = [],
+	customRules = [],
+	lang = 'zh-CN',
+	includeManualSelect = true,
+	includeAutoSelect = true,
+	includePrioritySelect = false,
+	selectNodes = [],
+	manualNodes = [],
+	priorityNodes
+} = {}) {
 	const t = createTranslator(lang);
 	const rules = generateRules(selectedRules, customRules);
+	const defaultOutbound = includeManualSelect
+		? 'Node Select'
+		: includeAutoSelect
+			? 'Auto Select'
+			: includePrioritySelect
+				? 'Priority Select'
+				: 'Fall Back';
 
 	// Regex matching the nodes allowed in the Auto Select group.
 	// '.*' matches all nodes (default).
 	const selectRegex = selectNodes.length > 0 ? `(${selectNodes.map(escapeRegex).join('|')})` : '.*';
 	// Regex matching the nodes allowed in the manual select groups (type: select).
 	// '.*' matches all nodes (default).
-	const manualRegex = manualNodes.length > 0 ? `(${manualNodes.map(escapeRegex).join('|')})` : '.*';
+	const effectiveManualNodes = includeManualSelect ? manualNodes : [];
+	const manualRegex = effectiveManualNodes.length > 0 ? `(${effectiveManualNodes.map(escapeRegex).join('|')})` : '.*';
 
 	const lines = ['[custom]'];
 
 	rules.forEach(rule => {
-		const groupName = resolveGroupName(rule, t);
+		const groupName = resolveGroupName(rule, t, defaultOutbound);
 
 		if (rule.src_ip_cidr) {
 			rule.src_ip_cidr.forEach(cidr => {
@@ -49,7 +68,7 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 	});
 
 	rules.forEach(rule => {
-		const groupName = resolveGroupName(rule, t);
+		const groupName = resolveGroupName(rule, t, defaultOutbound);
 
 		if (rule.domain_suffix) {
 			rule.domain_suffix.forEach(suffix => {
@@ -78,7 +97,7 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 	});
 
 	rules.forEach(rule => {
-		const groupName = resolveGroupName(rule, t);
+		const groupName = resolveGroupName(rule, t, defaultOutbound);
 		const noResolve = rule.ip_no_resolve ? ',no-resolve' : '';
 		(rule.remote_rules || []).filter(remote => remote.match_phase === 'ip').forEach(remote => {
 			lines.push(`ruleset=${groupName},${remote.type}:${remote.url}`);
@@ -98,7 +117,7 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 
 	rules.forEach(rule => {
 		(rule.remote_rules || []).filter(remote => remote.match_phase === 'fallback').forEach(remote => {
-			lines.push(`ruleset=${resolveGroupName(rule, t)},${remote.type}:${remote.url}`);
+			lines.push(`ruleset=${resolveGroupName(rule, t, defaultOutbound)},${remote.type}:${remote.url}`);
 		});
 	});
 
@@ -110,15 +129,21 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 	const nodeSelectName = t('outboundNames.Node Select');
 	const autoSelectName = t('outboundNames.Auto Select');
 	const prioritySelectName = t('outboundNames.Priority Select');
+	const selectorGroupPrefixes = [
+		...(includeManualSelect ? [`[]${nodeSelectName}`] : []),
+		...(includeAutoSelect ? [`[]${autoSelectName}`] : []),
+		...(includePrioritySelect ? [`[]${prioritySelectName}`] : [])
+	];
 
-	if (includeAutoSelect && includePrioritySelect) {
-		lines.push(`custom_proxy_group=${nodeSelectName}\`select\`[]${autoSelectName}\`[]${prioritySelectName}\`[]DIRECT\`${manualRegex}`);
-	} else if (includeAutoSelect) {
-		lines.push(`custom_proxy_group=${nodeSelectName}\`select\`[]${autoSelectName}\`[]DIRECT\`${manualRegex}`);
-	} else if (includePrioritySelect) {
-		lines.push(`custom_proxy_group=${nodeSelectName}\`select\`[]${prioritySelectName}\`[]DIRECT\`${manualRegex}`);
-	} else {
-		lines.push(`custom_proxy_group=${nodeSelectName}\`select\`[]DIRECT\`${manualRegex}`);
+	if (includeManualSelect) {
+		lines.push([
+			`custom_proxy_group=${nodeSelectName}`,
+			'select',
+			...(includeAutoSelect ? [`[]${autoSelectName}`] : []),
+			...(includePrioritySelect ? [`[]${prioritySelectName}`] : []),
+			'[]DIRECT',
+			manualRegex
+		].join('`'));
 	}
 
 	if (includeAutoSelect) {
@@ -136,7 +161,8 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 		lines.push([`custom_proxy_group=${prioritySelectName}`, 'select', ...matchers, '[]DIRECT'].join('`'));
 	}
 
-	const processedGroups = new Set([nodeSelectName]);
+	const processedGroups = new Set();
+	if (includeManualSelect) processedGroups.add(nodeSelectName);
 	if (includeAutoSelect) processedGroups.add(autoSelectName);
 	if (includePrioritySelect) processedGroups.add(prioritySelectName);
 
@@ -145,38 +171,23 @@ export function generateSubconverterConfig({ selectedRules = [], customRules = [
 	rules.forEach(rule => {
 		const outbound = rule.outbound || rule.name;
 		if (BUILTIN_OUTBOUNDS.has(outbound)) return;
+		if (!includeManualSelect && outbound === 'Node Select' && defaultOutbound === 'Fall Back') return;
 
-		const groupName = resolveGroupName(rule, t);
+		const groupName = resolveGroupName(rule, t, defaultOutbound);
 		if (processedGroups.has(groupName)) return;
 		processedGroups.add(groupName);
 
 		if (REJECT_RULES.has(outbound)) {
 			lines.push(`custom_proxy_group=${groupName}\`select\`[]REJECT\`[]DIRECT`);
 		} else if (DIRECT_DEFAULT_RULES.has(rule.name)) {
-			lines.push(`custom_proxy_group=${groupName}\`select\`[]DIRECT\`[]${nodeSelectName}`);
+			lines.push([`custom_proxy_group=${groupName}`, 'select', '[]DIRECT', ...selectorGroupPrefixes].join('`'));
 		} else {
-			if (includeAutoSelect && includePrioritySelect) {
-				lines.push(`custom_proxy_group=${groupName}\`select\`[]${nodeSelectName}\`[]${autoSelectName}\`[]${prioritySelectName}\`[]DIRECT\`${manualRegex}`);
-			} else if (includeAutoSelect) {
-				lines.push(`custom_proxy_group=${groupName}\`select\`[]${nodeSelectName}\`[]${autoSelectName}\`[]DIRECT\`${manualRegex}`);
-			} else if (includePrioritySelect) {
-				lines.push(`custom_proxy_group=${groupName}\`select\`[]${nodeSelectName}\`[]${prioritySelectName}\`[]DIRECT\`${manualRegex}`);
-			} else {
-				lines.push(`custom_proxy_group=${groupName}\`select\`[]${nodeSelectName}\`[]DIRECT\`${manualRegex}`);
-			}
+			lines.push([`custom_proxy_group=${groupName}`, 'select', ...selectorGroupPrefixes, '[]DIRECT', manualRegex].join('`'));
 		}
 	});
 
 	if (!processedGroups.has(fallBackName)) {
-		if (includeAutoSelect && includePrioritySelect) {
-			lines.push(`custom_proxy_group=${fallBackName}\`select\`[]${nodeSelectName}\`[]${autoSelectName}\`[]${prioritySelectName}\`[]DIRECT\`${manualRegex}`);
-		} else if (includeAutoSelect) {
-			lines.push(`custom_proxy_group=${fallBackName}\`select\`[]${nodeSelectName}\`[]${autoSelectName}\`[]DIRECT\`${manualRegex}`);
-		} else if (includePrioritySelect) {
-			lines.push(`custom_proxy_group=${fallBackName}\`select\`[]${nodeSelectName}\`[]${prioritySelectName}\`[]DIRECT\`${manualRegex}`);
-		} else {
-			lines.push(`custom_proxy_group=${fallBackName}\`select\`[]${nodeSelectName}\`[]DIRECT\`${manualRegex}`);
-		}
+		lines.push([`custom_proxy_group=${fallBackName}`, 'select', ...selectorGroupPrefixes, '[]DIRECT', manualRegex].join('`'));
 	}
 
 	lines.push('');

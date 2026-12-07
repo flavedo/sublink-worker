@@ -117,6 +117,7 @@ export const formLogicFn = (localSubscriptions) => {
             selectedPredefinedRule: 'compact',
             rejectQuic: false,
             includeAutoSelect: false,
+            includeManualSelect: true,
             includePrioritySelect: true,
             enableClashUI: false,
             externalController: '',
@@ -190,6 +191,7 @@ export const formLogicFn = (localSubscriptions) => {
                 this.input = localStorage.getItem('inputTextarea') || '';
                 this.rejectQuic = localStorage.getItem('rejectQuic') === 'true';
                 this.includeAutoSelect = localStorage.getItem('includeAutoSelect') === 'true';
+                this.includeManualSelect = localStorage.getItem('includeManualSelect') !== 'false';
                 this.includePrioritySelect = localStorage.getItem('includePrioritySelect') !== 'false';
                 this.priorityNodes = this.readPriorityNodes(localStorage.getItem('priorityNodesChecked'));
                 this.enableClashUI = localStorage.getItem('enableClashUI') === 'true';
@@ -253,6 +255,7 @@ export const formLogicFn = (localSubscriptions) => {
                 this.$watch('compactNames', () => this.loadNodes());
                 this.$watch('rejectQuic', val => localStorage.setItem('rejectQuic', val));
                 this.$watch('includeAutoSelect', val => localStorage.setItem('includeAutoSelect', val));
+                this.$watch('includeManualSelect', val => localStorage.setItem('includeManualSelect', val));
                 this.$watch('includePrioritySelect', val => localStorage.setItem('includePrioritySelect', val));
                 this.$watch('enableClashUI', val => localStorage.setItem('enableClashUI', val));
                 this.$watch('externalController', val => localStorage.setItem('externalController', val));
@@ -470,6 +473,7 @@ export const formLogicFn = (localSubscriptions) => {
                 this.pendingNodeSelection = { auto, manual };
                 this.checkedNodes = auto;
                 this.checkedManualNodes = manual;
+                this.includeManualSelect = params.get('include_manual_select') !== 'false';
                 this.includePrioritySelect = params.get('include_priority_select') === 'true';
                 this.priorityNodes = params.has('priorityNodes')
                     ? this.readPriorityNodes(params.get('priorityNodes'))
@@ -725,6 +729,7 @@ export const formLogicFn = (localSubscriptions) => {
                     this.restoreNodeOptions(new URLSearchParams({
                         filter_notices: String(this.filterNotices),
                         compact_names: String(this.compactNames),
+                        include_manual_select: String(this.includeManualSelect),
                         include_priority_select: String(this.includePrioritySelect)
                     }));
                     this.invalidateResults();
@@ -764,6 +769,7 @@ export const formLogicFn = (localSubscriptions) => {
                 if (manualNodes) params.append('manualNodes', manualNodes);
 
                 params.append('include_auto_select', String(this.includeAutoSelect));
+                params.append('include_manual_select', String(this.includeManualSelect));
                 this.appendPriorityNodeOptions(params);
                 if (this.enableClashUI) params.append('enable_clash_ui', 'true');
                 if (this.externalController) params.append('external_controller', this.externalController);

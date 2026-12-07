@@ -240,6 +240,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         return buildSelectorMembers({
             proxyList: this.filterManualNodes(proxyList),
             translator: this.t,
+            includeManualSelect: this.includeManualSelect,
             includeAutoSelect: this.includeAutoSelect,
             includePrioritySelect: this.includePrioritySelect
         });
@@ -286,6 +287,8 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
     }
 
     addNodeSelectGroup(proxyList) {
+        if (!this.includeManualSelect) return;
+        this.config['proxy-groups'] ||= [];
         const options = this.buildNodeSelectOptions(proxyList);
         if (this.hasProxyGroup(this.t('outboundNames.Node Select'))) return;
         this.config['proxy-groups'].push(
@@ -294,8 +297,9 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
     }
 
     addOutboundGroups(outbounds, proxyList) {
+        this.config['proxy-groups'] ||= [];
         outbounds.forEach(outbound => {
-            if (outbound !== this.t('outboundNames.Node Select')) {
+            if (outbound !== 'Node Select' && outbound !== this.t('outboundNames.Node Select')) {
                 let options;
                 if (REJECT_DEFAULT_RULES.has(outbound)) {
                     options = ['REJECT', 'DIRECT'];
@@ -319,6 +323,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
 
     addCustomRuleGroups(proxyList) {
         if (Array.isArray(this.customRules)) {
+            this.config['proxy-groups'] ||= [];
             this.customRules.forEach(rule => {
                 const options = this.buildAggregatedOptions(proxyList);
                 if (this.hasProxyGroup(rule.name)) return;
@@ -330,6 +335,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
     }
 
     addFallBackGroup(proxyList) {
+        this.config['proxy-groups'] ||= [];
         const options = this.buildAggregatedOptions(proxyList);
         if (this.hasProxyGroup(this.t('outboundNames.Fall Back'))) return;
         this.config['proxy-groups'].push(
@@ -394,10 +400,11 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
                 if (!safeValue) return;
 
                 // Surge supports SRC-IP (single IP). Best-effort: downgrade /32 CIDR to SRC-IP.
+                const outbound = this.resolveRuleOutbound(rule.outbound);
                 if (typeof safeValue === 'string' && safeValue.endsWith('/32')) {
-                    finalConfig.push(`SRC-IP,${safeValue.slice(0, -3)},${this.t('outboundNames.' + rule.outbound)}`);
+                    finalConfig.push(`SRC-IP,${safeValue.slice(0, -3)},${outbound}`);
                 } else if (typeof safeValue === 'string' && !safeValue.includes('/')) {
-                    finalConfig.push(`SRC-IP,${safeValue},${this.t('outboundNames.' + rule.outbound)}`);
+                    finalConfig.push(`SRC-IP,${safeValue},${outbound}`);
                 } else if (typeof safeValue === 'string' && safeValue.includes('/')) {
                     finalConfig.push(`# SRC-IP-CIDR not supported by Surge, skipped: ${safeValue}`);
                 }
@@ -406,7 +413,7 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
 
         const domainLines = [];
         rules.forEach(rule => {
-            const outbound = this.t('outboundNames.' + rule.outbound);
+            const outbound = this.resolveRuleOutbound(rule.outbound);
             (rule.domain_suffix || []).forEach(suffix => domainLines.push(`DOMAIN-SUFFIX,${suffix},${outbound}`));
             (rule.domain_keyword || []).forEach(keyword => domainLines.push(`DOMAIN-KEYWORD,${keyword},${outbound}`));
             (rule.geo_site_rules || rule.site_rules || []).filter(Boolean).forEach(site => {
@@ -416,14 +423,16 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
         finalConfig.push(...new Set(domainLines));
 
         rules.filter(rule => rule.ip_rules[0] !== '').map(rule => {
+            const outbound = this.resolveRuleOutbound(rule.outbound);
             rule.ip_rules.forEach(ip => {
-                finalConfig.push(`RULE-SET,${SURGE_IP_RULE_SET_BASEURL}${ip}.txt,${this.t('outboundNames.' + rule.outbound)},no-resolve`);
+                finalConfig.push(`RULE-SET,${SURGE_IP_RULE_SET_BASEURL}${ip}.txt,${outbound},no-resolve`);
             });
         });
 
         rules.filter(rule => !!rule.ip_cidr).map(rule => {
+            const outbound = this.resolveRuleOutbound(rule.outbound);
             rule.ip_cidr.forEach(cidr => {
-                finalConfig.push(`IP-CIDR,${cidr},${this.t('outboundNames.' + rule.outbound)},no-resolve`);
+                finalConfig.push(`IP-CIDR,${cidr},${outbound},no-resolve`);
             });
         });
 

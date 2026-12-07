@@ -37,6 +37,7 @@ describe('formLogic toString fix', () => {
     expect(data.filterNotices).toBe(true);
     expect(data.compactNames).toBe(true);
     expect(data.includeAutoSelect).toBe(false);
+    expect(data.includeManualSelect).toBe(true);
     expect(data.enableResidential).toBe(false);
     expect(data.includePrioritySelect).toBe(true);
     data.savedSubscriptionKeys = ['OpenWrt', 'Home-Auto', 'openwrt-backup'];
@@ -203,6 +204,7 @@ describe('local subscriptions', () => {
     await form.submitForm();
     const homeQuery = new URLSearchParams(JSON.parse(fetchShortLink.mock.calls[0][1].body).queryString);
     expect(homeQuery.get('include_auto_select')).toBe('false');
+    expect(homeQuery.get('include_manual_select')).toBe('true');
     expect(homeQuery.has('enable_residential')).toBe(false);
     expect(homeQuery.get('reject_quic')).toBe('true');
     expect(homeQuery.get('filter_notices')).toBe('true');
@@ -215,6 +217,7 @@ describe('local subscriptions', () => {
 
     form.input = work;
     form.includeAutoSelect = true;
+    form.includeManualSelect = false;
     form.filterNotices = false;
     form.compactNames = false;
     form.includePrioritySelect = false;
@@ -231,6 +234,7 @@ describe('local subscriptions', () => {
     reloaded.loadLocalSubscription('home');
     expect(reloaded.input).toBe(home);
     expect(reloaded.includeAutoSelect).toBe(false);
+    expect(reloaded.includeManualSelect).toBe(true);
     expect(reloaded.filterNotices).toBe(true);
     expect(reloaded.compactNames).toBe(true);
     expect(reloaded.includePrioritySelect).toBe(true);
@@ -240,6 +244,7 @@ describe('local subscriptions', () => {
     reloaded.loadLocalSubscription('work');
     expect(reloaded.input).toBe(work);
     expect(reloaded.includeAutoSelect).toBe(true);
+    expect(reloaded.includeManualSelect).toBe(false);
     expect(reloaded.filterNotices).toBe(false);
     expect(reloaded.compactNames).toBe(false);
     expect(reloaded.includePrioritySelect).toBe(false);

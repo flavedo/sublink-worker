@@ -469,6 +469,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
     }
 
     addNodeSelectGroup(proxyList) {
+        if (!this.includeManualSelect) return;
         this.config['proxy-groups'] = this.config['proxy-groups'] || [];
         const nodeName = this.t('outboundNames.Node Select');
         if (this.hasProxyGroup(nodeName)) return;
@@ -516,6 +517,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         const members = buildSelectorMembers({
             proxyList: this.filterManualNodes(cleanList),
             translator: this.t,
+            includeManualSelect: this.includeManualSelect,
             includeAutoSelect: this.includeAutoSelect,
             includePrioritySelect: this.includePrioritySelect
         });
@@ -535,7 +537,7 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
 
     addOutboundGroups(outbounds, proxyList) {
         outbounds.forEach(outbound => {
-            if (outbound !== this.t('outboundNames.Node Select')) {
+            if (outbound !== 'Node Select' && outbound !== this.t('outboundNames.Node Select')) {
                 const name = this.t(`outboundNames.${outbound}`);
                 if (!this.hasProxyGroup(name)) {
                     let proxies;
@@ -721,7 +723,12 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
             ...ip_rule_providers,
             ...(remote_rule_providers || {})
         };
-        const ruleResults = emitClashRules(rules, this.t);
+        const ruleResults = emitClashRules(
+            rules,
+            key => key.startsWith('outboundNames.')
+                ? this.resolveRuleOutbound(key.slice('outboundNames.'.length))
+                : this.t(key)
+        );
 
         // Add proxy-providers if we have any
         if (this.providerUrls.length > 0) {
