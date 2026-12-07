@@ -61,10 +61,11 @@ const NodeChoices = ({ t, model, enabled }) => (
   </template>
 );
 
-const NodeDisplaySettings = ({ t }) => (
+const GeneralSettings = ({ t }) => (
   <div class="settings-field-grid">
     <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
     <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
+    <Switch label={t('rejectQuic')} hint={t('rejectQuicHint')} model="rejectQuic" />
   </div>
 );
 
@@ -85,7 +86,6 @@ const NodeSettings = ({ t }) => (
 
 const RuleSettings = ({ t }) => (
   <>
-    <Switch label={t('rejectQuic')} hint={t('rejectQuicHint')} model="rejectQuic" />
     <label class="field">{t('rulePreset')}
       <select x-model="selectedPredefinedRule" x-on:change="applyPredefinedRule()">
         {['minimal', 'compact', 'balanced', 'comprehensive', 'custom'].map(preset => (
@@ -215,7 +215,7 @@ const ResidentialSettings = ({ t }) => (
 
 const SETTINGS_PANELS = [
   ['nodes', 'nodeSelection', 'fa-list-check', NodeSettings],
-  ['display', 'nodeDisplay', 'fa-eye', NodeDisplaySettings],
+  ['general', 'generalSettings', 'fa-gear', GeneralSettings],
   ['rules', 'routingRules', 'fa-code-branch', RuleSettings],
   ['compatibility', 'compatibilitySettings', 'fa-sliders', CompatibilitySettings],
   ['residential', 'residentialSettings', 'fa-house', ResidentialSettings]

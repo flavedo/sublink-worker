@@ -71,7 +71,7 @@ export const translations = {
     saveSubscriptionTitle: '保存订阅',
     backToConversion: '返回转换',
     savedOnThisBrowser: '在此浏览器中保存的订阅。',
-    nodeDisplay: '节点显示',
+    generalSettings: '通用设置',
     compactNodeNamesHint: '缩短显示名称，便于查找节点。',
     filterNoticeNodesHint: '过滤流量、到期提醒等订阅公告。',
     nodeGroups: '节点分组',
