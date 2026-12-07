@@ -85,6 +85,7 @@ const NodeSettings = ({ t }) => (
 
 const RuleSettings = ({ t }) => (
   <>
+    <Switch label={t('rejectQuic')} hint={t('rejectQuicHint')} model="rejectQuic" />
     <label class="field">{t('rulePreset')}
       <select x-model="selectedPredefinedRule" x-on:change="applyPredefinedRule()">
         {['minimal', 'compact', 'balanced', 'comprehensive', 'custom'].map(preset => (

@@ -198,11 +198,13 @@ describe('local subscriptions', () => {
     form.nodes = ['Node A', 'Node B, backup'];
     form.includePrioritySelect = true;
     form.checkedPriorityNodes = ['Node B, backup'];
+    form.rejectQuic = true;
     form.customShortCode = 'home';
     await form.submitForm();
     const homeQuery = new URLSearchParams(JSON.parse(fetchShortLink.mock.calls[0][1].body).queryString);
     expect(homeQuery.get('include_auto_select')).toBe('false');
     expect(homeQuery.has('enable_residential')).toBe(false);
+    expect(homeQuery.get('reject_quic')).toBe('true');
     expect(homeQuery.get('filter_notices')).toBe('true');
     expect(homeQuery.get('compact_names')).toBe('true');
     expect(homeQuery.has('notice_keywords')).toBe(false);
@@ -216,6 +218,7 @@ describe('local subscriptions', () => {
     form.filterNotices = false;
     form.compactNames = false;
     form.includePrioritySelect = false;
+    form.rejectQuic = false;
     form.customShortCode = 'work';
     form.invalidateResults();
     await form.submitForm();
@@ -231,6 +234,7 @@ describe('local subscriptions', () => {
     expect(reloaded.filterNotices).toBe(true);
     expect(reloaded.compactNames).toBe(true);
     expect(reloaded.includePrioritySelect).toBe(true);
+    expect(reloaded.rejectQuic).toBe(true);
     expect(reloaded.checkedPriorityNodes).toEqual(['Node B, backup']);
     expect(reloaded.shortLinks.surge).toBe(origin + '/s/home');
     reloaded.loadLocalSubscription('work');
@@ -239,6 +243,7 @@ describe('local subscriptions', () => {
     expect(reloaded.filterNotices).toBe(false);
     expect(reloaded.compactNames).toBe(false);
     expect(reloaded.includePrioritySelect).toBe(false);
+    expect(reloaded.rejectQuic).toBe(false);
     expect(reloaded.localSubscriptionStatus).toBe(messages.localSubscriptionShortLinkPending);
     expect(fetchShortLink).toHaveBeenCalledTimes(2);
     await reloaded.submitForm();
@@ -251,6 +256,7 @@ describe('local subscriptions', () => {
     const retry = JSON.parse(request.body);
     expect(retry.shortCode).toBe('work');
     expect(new URLSearchParams(retry.queryString).get('config')).toBe(work);
+    expect(new URLSearchParams(retry.queryString).has('reject_quic')).toBe(false);
     expect(new URLSearchParams(retry.queryString).has('compact_names')).toBe(false);
 
     reloaded.input = 'changed source';

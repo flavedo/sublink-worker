@@ -210,7 +210,8 @@ export function createApp(bindings = {}) {
                 selectNodes,
                 manualNodes,
                 residentialOptions,
-                parseNodeOptions(c)
+                parseNodeOptions(c),
+                parseBooleanFlag(c.req.query('reject_quic'))
             );
             await builder.build();
             return c.text(builder.formatConfig(), 200, {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import yaml from 'js-yaml';
 import { createApp } from '../src/app/createApp.jsx';
 import { MemoryKVAdapter } from '../src/adapters/kv/memoryKv.js';
 
@@ -75,6 +76,36 @@ describe('Worker', () => {
         expect(res.headers.get('content-type')).toContain('text/yaml');
         const text = await res.text();
         expect(text).toContain('proxies:');
+    });
+
+    it('prepends QUIC rejection rules in enabled Clash subscriptions', async () => {
+        const app = createTestApp();
+        const params = new URLSearchParams({
+            config: 'ss://YWVzLTEyOC1nY206dGVzdA@example.com:443#Test',
+            selectedRules: '["Apple","ChatGPT"]'
+        });
+        const baseline = await app.request('/clash?' + params);
+        expect(baseline.status).toBe(200);
+        const baselineRules = yaml.load(await baseline.text()).rules;
+        expect(baselineRules.some(rule => rule.startsWith('RULE-SET,apple,'))).toBe(true);
+        expect(baselineRules.some(rule => rule.startsWith('RULE-SET,openai,'))).toBe(true);
+        expect(baselineRules).not.toContain('AND,((NETWORK,UDP),(DST-PORT,443)),REJECT');
+
+        params.set('reject_quic', 'true');
+        const save = await app.request('/shorten-v2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ shortCode: 'quic-test', queryString: '?' + params })
+        });
+        expect(save.status).toBe(200);
+
+        const response = await app.request('/c/quic-test');
+        expect(response.status).toBe(200);
+        expect(yaml.load(await response.text()).rules).toEqual([
+            'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT',
+            'AND,((NETWORK,UDP),(DST-PORT,80)),REJECT',
+            ...baselineRules
+        ]);
     });
 
     it('GET /shorten-v2 returns short code', async () => {
