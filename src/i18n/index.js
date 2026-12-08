@@ -82,8 +82,6 @@ export const translations = {
     noSourceNodes: '当前输入源中未找到可选节点。',
     loadNodesFailed: '无法读取节点预览，可刷新后重试。',
     routingRules: '分流规则',
-    rejectQuic: '拒绝 QUIC',
-    rejectQuicHint: '在 Clash 分流规则最前面拒绝发往 UDP 443 和 80 的流量。',
     rulePreset: '规则预设',
     viewAndEditRules: '查看和自定义规则',
     compatibilitySettings: '兼容与配置',

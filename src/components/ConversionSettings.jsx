@@ -65,7 +65,6 @@ const GeneralSettings = ({ t }) => (
   <div class="settings-field-grid">
     <Switch label={t('compactNodeNames')} hint={t('compactNodeNamesHint')} model="compactNames" />
     <Switch label={t('filterNoticeNodes')} hint={t('filterNoticeNodesHint')} model="filterNotices" />
-    <Switch label={t('rejectQuic')} hint={t('rejectQuicHint')} model="rejectQuic" />
   </div>
 );
 

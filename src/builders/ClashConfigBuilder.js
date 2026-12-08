@@ -41,7 +41,7 @@ function supportsMrsFormat(userAgent) {
 }
 
 export class ClashConfigBuilder extends BaseConfigBuilder {
-    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true, skipCertVerify = false, includePrioritySelect = false, selectNodes = [], manualNodes = [], residentialOptions = null, nodeOptions = {}, rejectQuic = false) {
+    constructor(inputString, selectedRules, customRules, baseConfig, lang, userAgent, enableClashUI = false, externalController, externalUiDownloadUrl, includeAutoSelect = true, skipCertVerify = false, includePrioritySelect = false, selectNodes = [], manualNodes = [], residentialOptions = null, nodeOptions = {}) {
         if (!baseConfig) {
             baseConfig = CLASH_CONFIG;
         }
@@ -52,7 +52,6 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         this.externalController = externalController;
         this.externalUiDownloadUrl = externalUiDownloadUrl;
         this.skipCertVerify = skipCertVerify;
-        this.rejectQuic = rejectQuic;
         this.residentialOptions = residentialOptions;
         this.residentialProxyNames = [];
         this.residentialGroupName = null;
@@ -744,15 +743,11 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
         sanitizeClashProxyGroups(this.config);
 
         this.config.rules = [
+            // Legacy Clash cores cannot parse nested logical rules.
+            ...(useMrs ? ['AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn)))),REJECT'] : []),
             ...ruleResults,
             `MATCH,${this.t('outboundNames.Fall Back')}`
         ];
-        if (this.rejectQuic) {
-            this.config.rules.unshift(
-                'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT',
-                'AND,((NETWORK,UDP),(DST-PORT,80)),REJECT'
-            );
-        }
 
         // Apply global skip-cert-verify
         if (this.skipCertVerify) {

@@ -115,7 +115,6 @@ export const formLogicFn = (localSubscriptions) => {
             },
             selectedRules: [],
             selectedPredefinedRule: 'compact',
-            rejectQuic: false,
             includeAutoSelect: false,
             includeManualSelect: true,
             includePrioritySelect: true,
@@ -189,7 +188,6 @@ export const formLogicFn = (localSubscriptions) => {
 
                 // Load saved data
                 this.input = localStorage.getItem('inputTextarea') || '';
-                this.rejectQuic = localStorage.getItem('rejectQuic') === 'true';
                 this.includeAutoSelect = localStorage.getItem('includeAutoSelect') === 'true';
                 this.includeManualSelect = localStorage.getItem('includeManualSelect') !== 'false';
                 this.includePrioritySelect = localStorage.getItem('includePrioritySelect') !== 'false';
@@ -253,7 +251,6 @@ export const formLogicFn = (localSubscriptions) => {
                 });
                 this.$watch('filterNotices', () => this.loadNodes());
                 this.$watch('compactNames', () => this.loadNodes());
-                this.$watch('rejectQuic', val => localStorage.setItem('rejectQuic', val));
                 this.$watch('includeAutoSelect', val => localStorage.setItem('includeAutoSelect', val));
                 this.$watch('includeManualSelect', val => localStorage.setItem('includeManualSelect', val));
                 this.$watch('includePrioritySelect', val => localStorage.setItem('includePrioritySelect', val));
@@ -759,7 +756,6 @@ export const formLogicFn = (localSubscriptions) => {
                 params.append('config', this.input);
                 params.append('ua', this.customUA);
                 params.append('selectedRules', JSON.stringify(this.selectedRules));
-                if (this.rejectQuic) params.append('reject_quic', 'true');
                 this.appendNodeOptions(params);
 
                 const selectNodes = this.getSelectNodesParam();
@@ -1113,7 +1109,6 @@ export const formLogicFn = (localSubscriptions) => {
                 this.loadNodes();
 
                 // Extract other parameters
-                this.rejectQuic = params.get('reject_quic') === 'true';
                 this.includeAutoSelect = params.get('include_auto_select') !== 'false';
                 this.enableClashUI = params.get('enable_clash_ui') === 'true';
 

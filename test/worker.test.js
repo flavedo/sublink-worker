@@ -25,6 +25,7 @@ describe('Worker', () => {
         expect(res.headers.get('content-type')).toContain('text/html');
         const text = await res.text();
         expect(text).toContain('Sublink Worker');
+        expect(text).not.toContain('x-model="rejectQuic"');
     });
 
     it('GET /singbox returns JSON', async () => {
@@ -78,19 +79,23 @@ describe('Worker', () => {
         expect(text).toContain('proxies:');
     });
 
-    it('prepends QUIC rejection rules in enabled Clash subscriptions', async () => {
+    it('rejects UDP 443 outside the domestic domain ruleset in Clash subscriptions', async () => {
         const app = createTestApp();
         const params = new URLSearchParams({
             config: 'ss://YWVzLTEyOC1nY206dGVzdA@example.com:443#Test',
-            selectedRules: '["Apple","ChatGPT"]'
+            selectedRules: '["Apple","ChatGPT","PCDN"]'
         });
         const baseline = await app.request('/clash?' + params);
         expect(baseline.status).toBe(200);
-        const baselineRules = yaml.load(await baseline.text()).rules;
-        expect(baselineRules.some(rule => rule.startsWith('RULE-SET,apple,'))).toBe(true);
-        expect(baselineRules.some(rule => rule.startsWith('RULE-SET,openai,'))).toBe(true);
-        expect(baselineRules).not.toContain('AND,((NETWORK,UDP),(DST-PORT,443)),REJECT');
+        const config = yaml.load(await baseline.text());
+        const quicRule = 'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn)))),REJECT';
+        expect(config.rules[0]).toBe(quicRule);
+        expect(config['rule-providers'].cn.behavior).toBe('domain');
+        expect(config.rules).toContain('DOMAIN-SUFFIX,mcdn.bilivideo.cn,REJECT');
+        expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,apple,/));
+        expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,openai,/));
 
+        // Existing short links may still carry the retired toggle.
         params.set('reject_quic', 'true');
         const save = await app.request('/shorten-v2', {
             method: 'POST',
@@ -101,11 +106,13 @@ describe('Worker', () => {
 
         const response = await app.request('/c/quic-test');
         expect(response.status).toBe(200);
-        expect(yaml.load(await response.text()).rules).toEqual([
-            'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT',
-            'AND,((NETWORK,UDP),(DST-PORT,80)),REJECT',
-            ...baselineRules
-        ]);
+        expect(yaml.load(await response.text()).rules).toEqual(config.rules);
+
+        const legacy = await app.request('/clash?' + params, {
+            headers: { 'User-Agent': 'Clash/1.0' }
+        });
+        expect(legacy.status).toBe(200);
+        expect(yaml.load(await legacy.text()).rules).toEqual(config.rules.slice(1));
     });
 
     it('GET /shorten-v2 returns short code', async () => {
