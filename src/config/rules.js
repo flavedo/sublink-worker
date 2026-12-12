@@ -295,6 +295,7 @@ export const UNIFIED_RULES = [
 		site_rules: [],
 		ip_rules: [],
 		domain_suffix: [
+			'lebara.com',
 			'lebara.co.uk',
 			'lebara-new.app.baqend.com',
 			'co.uk',
