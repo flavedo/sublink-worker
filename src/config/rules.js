@@ -448,7 +448,12 @@ export const UNIFIED_RULES = [
 			'binance',
 			'bybit'
 		],
-		ip_rules: []
+		ip_rules: [],
+		domain_suffix: [
+			'bybitx.global',
+			'ng-dex.com',
+			'turingfraud.net'
+		]
 	},
 	{
 		name: 'Kraken',
