@@ -49,6 +49,7 @@ export const UNIFIED_RULES = [
 				name: 'anti-ad',
 				type: 'clash-domain',
 				url: 'https://fastly.jsdelivr.net/gh/privacy-protection-tools/anti-AD@master/anti-ad-clash.yaml',
+				mrs_url: 'https://fastly.jsdelivr.net/gh/privacy-protection-tools/anti-ad.github.io@master/docs/mihomo.mrs',
 				interval: 86400
 			}
 		]

@@ -14,14 +14,26 @@ describe('Clash Ad Blocking (anti-AD) Feature Tests', () => {
     expect(PREDEFINED_RULE_SETS.balanced).toContain('Ad Block');
   });
 
-  it('generateClashRuleSets should generate remote_rule_providers for anti-ad', () => {
+  it('generateClashRuleSets should generate mrs remote_rule_providers for anti-ad when useMrs is true', () => {
     const { site_rule_providers, remote_rule_providers } = generateClashRuleSets(['Ad Block'], [], true);
 
     // 只保留 anti-ad 一份广告源
     expect(site_rule_providers['category-ads-all']).toBeUndefined();
     expect(remote_rule_providers['anti-ad']).toBeDefined();
     expect(remote_rule_providers['anti-ad'].behavior).toBe('domain');
+    expect(remote_rule_providers['anti-ad'].format).toBe('mrs');
+    expect(remote_rule_providers['anti-ad'].path).toBe('./ruleset/anti-ad.mrs');
+    expect(remote_rule_providers['anti-ad'].url).toContain('mihomo.mrs');
+  });
+
+  it('generateClashRuleSets should fall back to yaml for anti-ad when useMrs is false', () => {
+    const { site_rule_providers, remote_rule_providers } = generateClashRuleSets(['Ad Block'], [], false);
+
+    expect(site_rule_providers['category-ads-all']).toBeUndefined();
+    expect(remote_rule_providers['anti-ad']).toBeDefined();
+    expect(remote_rule_providers['anti-ad'].behavior).toBe('domain');
     expect(remote_rule_providers['anti-ad'].format).toBe('yaml');
+    expect(remote_rule_providers['anti-ad'].path).toBe('./ruleset/anti-ad.yaml');
     expect(remote_rule_providers['anti-ad'].url).toContain('anti-ad-clash.yaml');
   });
 

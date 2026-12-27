@@ -184,12 +184,15 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 						remote.type === 'clash-classic' ? 'classical' :
 						remote.type === 'clash-ipcidr' ? 'ipcidr' : 'classical'
 					);
+					const useRemoteMrs = Boolean(useMrs && remote.mrs_url);
+					const remoteFormat = useRemoteMrs ? 'mrs' : (remote.format || 'yaml');
+					const remoteExt = remoteFormat === 'mrs' ? '.mrs' : '.yaml';
 					remote_rule_providers[providerName] = {
 						type: 'http',
-						format: remote.format || 'yaml',
+						format: remoteFormat,
 						behavior: behavior,
-						url: remote.url,
-						path: `./ruleset/${providerName}.yaml`,
+						url: useRemoteMrs ? remote.mrs_url : remote.url,
+						path: `./ruleset/${providerName}${remoteExt}`,
 						interval: remote.interval || 86400
 					};
 				});
