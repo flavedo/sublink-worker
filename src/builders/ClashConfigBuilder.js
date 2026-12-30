@@ -749,6 +749,28 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
             `MATCH,${this.t('outboundNames.Fall Back')}`
         ];
 
+        // Emit DNS-level sinkhole hosts for PCDN domains on Mihomo/Meta clients so non-common-port
+        // PCDN traffic (e.g. TCP 4480, UDP 3478, random P2P ports) is blocked before connection.
+        if (useMrs) {
+            const pcdnRule = rules.find(rule => rule.name === 'PCDN');
+            const pcdnDomains = Array.isArray(pcdnRule?.domain_suffix) ? pcdnRule.domain_suffix : [];
+            if (pcdnDomains.length > 0) {
+                const hosts = (this.config.hosts && typeof this.config.hosts === 'object')
+                    ? { ...this.config.hosts }
+                    : {};
+                pcdnDomains.forEach(domain => {
+                    const key = `+.${domain}`;
+                    if (!(key in hosts)) {
+                        hosts[key] = '127.0.0.1';
+                    }
+                });
+                this.config.hosts = hosts;
+                if (this.config.dns && typeof this.config.dns === 'object') {
+                    this.config.dns['use-hosts'] = true;
+                }
+            }
+        }
+
         // Apply global skip-cert-verify
         if (this.skipCertVerify) {
             this.config['skip-cert-verify'] = true;

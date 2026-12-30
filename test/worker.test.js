@@ -95,6 +95,10 @@ describe('Worker', () => {
         expect(config.rules).toContain('DOMAIN-SUFFIX,upos-sz-302ppio.bilivideo.com,REJECT');
         expect(config.rules).toContain('DOMAIN-SUFFIX,paigslb.com,REJECT');
         expect(config.rules).toContain('DOMAIN-SUFFIX,hcdn.qiyi.com,REJECT');
+        expect(config.dns['use-hosts']).toBe(true);
+        expect(config.hosts['+.mcdn.bilivideo.cn']).toBe('127.0.0.1');
+        expect(config.hosts['+.upos-sz-302ppio.bilivideo.com']).toBe('127.0.0.1');
+        expect(config.hosts['+.paigslb.com']).toBe('127.0.0.1');
         expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,apple,/));
         expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,openai,/));
 
