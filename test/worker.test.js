@@ -93,6 +93,8 @@ describe('Worker', () => {
         expect(config['rule-providers'].cn.behavior).toBe('domain');
         expect(config.rules).toContain('DOMAIN-SUFFIX,mcdn.bilivideo.cn,REJECT');
         expect(config.rules).toContain('DOMAIN-SUFFIX,upos-sz-302ppio.bilivideo.com,REJECT');
+        expect(config.rules).toContain('DOMAIN-SUFFIX,paigslb.com,REJECT');
+        expect(config.rules).toContain('DOMAIN-SUFFIX,hcdn.qiyi.com,REJECT');
         expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,apple,/));
         expect(config.rules).toContainEqual(expect.stringMatching(/^RULE-SET,openai,/));
 
