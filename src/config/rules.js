@@ -257,7 +257,8 @@ export const UNIFIED_RULES = [
 		site_rules: [],
 		ip_rules: [],
 		domain_suffix: [
-			'crush91.cc'
+			'crush91.cc',
+			'yiycom.com'
 		]
 	},
 	{
@@ -397,7 +398,9 @@ export const UNIFIED_RULES = [
 		name: 'Instagram',
 		outbound: 'Instagram',
 		site_rules: ['instagram'],
-		ip_rules: []
+		ip_rules: [],
+		// Instagram 刷新接口会被 anti-AD 误判，需先于 Ad Block 匹配放行到对应策略组
+		adblock_bypass_domain_suffix: ['graph.instagram.com']
 	},
 	{
 		name: 'Investing',

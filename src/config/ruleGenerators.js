@@ -39,6 +39,27 @@ export function getOutbounds(selectedRuleNames) {
 	return result;
 }
 
+const SOCIAL_MEDIA_SITE_TO_RULE = {
+	twitter: 'X',
+	reddit: 'Reddit',
+	instagram: 'Instagram',
+	discord: 'Discord'
+};
+
+/**
+ * Resolve the target outbound for domain overrides that must precede Ad Block.
+ */
+function resolveAdblockBypassOutbound(rule, selectedRuleSet) {
+	if (selectedRuleSet.has(rule.name)) {
+		return rule.outbound || rule.name;
+	}
+	if (rule.name === 'Instagram') {
+		if (selectedRuleSet.has('Social Media')) return 'Social Media';
+		if (selectedRuleSet.has('Ad Block') && selectedRuleSet.has('GFW')) return 'Node Select';
+	}
+	return null;
+}
+
 // Helper function to generate rules based on selected rule names
 export function generateRules(selectedRules = [], customRules = []) {
 	if (typeof selectedRules === 'string' && PREDEFINED_RULE_SETS[selectedRules]) {
@@ -49,13 +70,44 @@ export function generateRules(selectedRules = [], customRules = []) {
 		selectedRules = PREDEFINED_RULE_SETS.minimal;
 	}
 
-	const rules = [];
+	const selectedRuleSet = new Set(selectedRules);
+	const sortedUnifiedRules = [...UNIFIED_RULES].sort(
+		(a, b) => (RULE_PRIORITIES[a.name] ?? 50) - (RULE_PRIORITIES[b.name] ?? 50)
+	);
+	const adBlockPriority = RULE_PRIORITIES['Ad Block'] ?? 10;
+	const adblockBypassRules = sortedUnifiedRules
+		.filter(rule => Array.isArray(rule.adblock_bypass_domain_suffix) && rule.adblock_bypass_domain_suffix.length > 0)
+		.map(rule => {
+			const outbound = resolveAdblockBypassOutbound(rule, selectedRuleSet);
+			if (!outbound) return null;
+			return {
+				site_rules: [],
+				ip_rules: [],
+				ip_no_resolve: false,
+				domain_suffix: rule.adblock_bypass_domain_suffix,
+				outbound,
+				name: `${rule.name} (Ad Block Bypass)`
+			};
+		})
+		.filter(Boolean);
 
-	[...UNIFIED_RULES].sort((a, b) => (RULE_PRIORITIES[a.name] ?? 50) - (RULE_PRIORITIES[b.name] ?? 50)).forEach(rule => {
-		if (selectedRules.includes(rule.name)) {
-				rules.push({
+	const rules = [];
+	let bypassInserted = false;
+	const flushBypassRules = () => {
+		if (!bypassInserted && adblockBypassRules.length > 0) {
+			rules.push(...adblockBypassRules);
+			bypassInserted = true;
+		}
+	};
+
+	sortedUnifiedRules.forEach(rule => {
+		if ((RULE_PRIORITIES[rule.name] ?? 50) >= adBlockPriority) {
+			flushBypassRules();
+		}
+		if (selectedRuleSet.has(rule.name)) {
+			rules.push({
 				site_rules: rule.name === 'Social Media'
-					? rule.site_rules.filter(site => !selectedRules.includes({ twitter: 'X', reddit: 'Reddit', instagram: 'Instagram', discord: 'Discord' }[site]))
+					? rule.site_rules.filter(site => !selectedRuleSet.has(SOCIAL_MEDIA_SITE_TO_RULE[site]))
 					: rule.site_rules,
 				geo_site_rules: rule.geo_site_rules,
 				ip_rules: rule.ip_rules,
@@ -68,6 +120,7 @@ export function generateRules(selectedRules = [], customRules = []) {
 			});
 		}
 	});
+	flushBypassRules();
 
 	[...customRules].reverse().forEach((rule) => {
 		rules.unshift({

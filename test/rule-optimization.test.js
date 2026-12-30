@@ -205,4 +205,52 @@ describe('Rule optimization', () => {
         expect(output).toContain('custom_proxy_group=🧠 其他 AI');
         expect(output).not.toContain(`custom_proxy_group=${t('outboundNames.X')}`);
     });
+
+    for (const format of ['clash', 'singbox', 'surge', 'subconverter']) {
+        for (const preset of ['balanced', 'compact', 'comprehensive']) {
+            it(`${format}/${preset}: routes yiycom.com via Provider when enabled and graph.instagram.com before Ad Block`, async () => {
+                const output = await build(format, preset);
+                const lines = entries(format, output);
+                if (preset !== 'balanced') {
+                    const yiycomIndex = lines.findIndex(line => format === 'singbox'
+                        ? line === 'domain:yiycom.com'
+                        : format === 'subconverter'
+                            ? line.endsWith(',[]DOMAIN-SUFFIX,yiycom.com')
+                            : line.includes('DOMAIN-SUFFIX,yiycom.com,'));
+                    expect(yiycomIndex).toBeGreaterThanOrEqual(0);
+                    if (format === 'singbox') {
+                        const yiycomRule = output.route.rules.find(rule => rule.domain_suffix?.includes('yiycom.com'));
+                        expect(yiycomRule?.outbound).toBe(t('outboundNames.Provider'));
+                    } else {
+                        expect(lines[yiycomIndex]).toContain(t('outboundNames.Provider'));
+                    }
+                }
+
+                const graphIndex = lines.findIndex(line => format === 'singbox'
+                    ? line === 'domain:graph.instagram.com'
+                    : format === 'subconverter'
+                        ? line.endsWith(',[]DOMAIN-SUFFIX,graph.instagram.com')
+                        : line.includes('DOMAIN-SUFFIX,graph.instagram.com,'));
+                const adIndex = format === 'clash'
+                    ? lines.findIndex(line => line.includes('anti-ad'))
+                    : format === 'subconverter'
+                        ? lines.findIndex(line => line.includes('anti-ad-clash.yaml'))
+                        : lines.findIndex(hasSite(format, 'category-ads-all'));
+                expect(graphIndex).toBeGreaterThanOrEqual(0);
+                expect(adIndex).toBeGreaterThanOrEqual(0);
+                expect(graphIndex).toBeLessThan(adIndex);
+                const expectedGroup = preset === 'balanced'
+                    ? 'Node Select'
+                    : preset === 'compact'
+                        ? 'Social Media'
+                        : 'Instagram';
+                if (format === 'singbox') {
+                    const graphRule = output.route.rules.find(rule => rule.domain_suffix?.includes('graph.instagram.com'));
+                    expect(graphRule?.outbound).toBe(t(`outboundNames.${expectedGroup}`));
+                } else {
+                    expect(lines[graphIndex]).toContain(t(`outboundNames.${expectedGroup}`));
+                }
+            });
+        }
+    }
 });
