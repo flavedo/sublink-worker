@@ -744,7 +744,8 @@ export class ClashConfigBuilder extends BaseConfigBuilder {
 
         this.config.rules = [
             // Legacy Clash cores cannot parse nested logical rules.
-            ...(useMrs ? ['AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn)))),REJECT'] : []),
+            // Allow domestic domains (cn) and domestic raw IPs (cn-ip, e.g. Xiaohongshu GSLB) over QUIC.
+            ...(useMrs ? ['AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn))),(NOT,((RULE-SET,cn-ip)))),REJECT'] : []),
             ...ruleResults,
             `MATCH,${this.t('outboundNames.Fall Back')}`
         ];

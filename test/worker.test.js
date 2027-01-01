@@ -88,9 +88,10 @@ describe('Worker', () => {
         const baseline = await app.request('/clash?' + params);
         expect(baseline.status).toBe(200);
         const config = yaml.load(await baseline.text());
-        const quicRule = 'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn)))),REJECT';
+        const quicRule = 'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((RULE-SET,cn))),(NOT,((RULE-SET,cn-ip)))),REJECT';
         expect(config.rules[0]).toBe(quicRule);
         expect(config['rule-providers'].cn.behavior).toBe('domain');
+        expect(config['rule-providers']['cn-ip'].behavior).toBe('ipcidr');
         expect(config.rules).toContain('DOMAIN-SUFFIX,mcdn.bilivideo.cn,REJECT');
         expect(config.rules).toContain('DOMAIN-SUFFIX,upos-sz-302ppio.bilivideo.com,REJECT');
         expect(config.rules).toContain('DOMAIN-SUFFIX,paigslb.com,REJECT');

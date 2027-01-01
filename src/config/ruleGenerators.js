@@ -260,6 +260,10 @@ export function generateClashRuleSets(selectedRules = [], customRules = [], useM
 			policy.slice('rule-set:'.length).split(',').forEach(rule => siteRuleSets.add(rule));
 		}
 	});
+	// Mihomo/Meta 的全局 QUIC 拦截规则通过 cn-ip 放行国内裸 IP（如小红书 GSLB），即使未勾选 Location:CN 也需保留
+	if (useMrs) {
+		ipRuleSets.add('cn');
+	}
 
 	const site_rule_providers = {};
 	const ip_rule_providers = {};
